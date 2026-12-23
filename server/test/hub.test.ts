@@ -73,6 +73,12 @@ describe('command service', () => {
     assert.deepEqual(hub.state().rooms.slice(0, 3).map((r) => r.id), ['office', 'living', 'kitchen']);
   });
 
+  it('remembers which tiles are small', async () => {
+    const { hub } = makeHub();
+    await setupRoutes(hub)['rooms/size']!({ roomId: 'hall', small: true });
+    assert.deepEqual(hub.state().rooms.filter((r) => r.small).map((r) => r.id), ['hall']);
+  });
+
   it('keeps room assignments and extra rooms after a restart', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'hub-'));
     after(() => rmSync(dir, { recursive: true, force: true }));

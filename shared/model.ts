@@ -81,6 +81,8 @@ export interface Room {
   speakerIds: string[];
   /** Left off the dashboard by choice. "All off" still includes it. */
   hidden: boolean;
+  /** A low tile with just an on/off button. */
+  small: boolean;
 }
 
 export interface Settings {

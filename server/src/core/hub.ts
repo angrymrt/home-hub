@@ -95,8 +95,8 @@ export class Hub {
   state(): HubState {
     const groups: LightGroup[] = this.lights.groups();
     const speakers: Speaker[] = this.audio.speakers();
-    const { extraRooms, speakerRooms, hiddenRooms, roomOrder, settings } = this.config.current;
-    const rooms: Omit<Room, 'hidden'>[] = [
+    const { extraRooms, speakerRooms, hiddenRooms, smallRooms, roomOrder, settings } = this.config.current;
+    const rooms: Omit<Room, 'hidden' | 'small'>[] = [
       ...groups.map((g) => ({
         id: g.id,
         name: g.name,
@@ -119,7 +119,7 @@ export class Hub {
     rooms.sort((a, b) => position(a.id) - position(b.id) || 0); // Infinity - Infinity is NaN
     return {
       rev: this.#rev,
-      rooms: rooms.map((r) => ({ ...r, hidden: hiddenRooms.includes(r.id) })),
+      rooms: rooms.map((r) => ({ ...r, hidden: hiddenRooms.includes(r.id), small: smallRooms.includes(r.id) })),
       lights: byId(groups),
       speakers: byId(speakers),
       integrations: { lights: this.lights.status(), audio: this.audio.status() },

@@ -49,6 +49,13 @@ export function setupRoutes(hub: Hub): SetupRoutes {
       hub.config.update({ hiddenRooms: body.hidden ? [...others, id] : others });
       return done();
     },
+    'rooms/size': async (body) => {
+      const id = text(body.roomId, 100);
+      if (typeof body.small !== 'boolean') throw new Error('Invalid value');
+      const others = hub.config.current.smallRooms.filter((r) => r !== id);
+      hub.config.update({ smallRooms: body.small ? [...others, id] : others });
+      return done();
+    },
     'speakers/assign': async (body) => {
       const speakerRooms = { ...hub.config.current.speakerRooms };
       const speakerId = text(body.speakerId, 100);

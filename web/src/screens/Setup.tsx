@@ -38,10 +38,13 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
   const hueRooms = new Set(Object.keys(state.lights));
   // Rooms with a tile come first, in dashboard order; hidden ones and zones shown as buttons follow.
   const tiles = dashboardOf(state.rooms).map((t) => t.room);
-  const tileIds = tiles.map((r) => r.id);
-  const listed = [...tiles, ...state.rooms.filter((r) => !tileIds.includes(r.id))];
-  const move = (id: string, step: -1 | 1) =>
-    run(async () => void (await call('rooms/order', { ids: moveTile(state.rooms.map((r) => r.id), tileIds, id, step) })));
+  // Large and small tiles are placed separately, so the arrows move within their own kind.
+  const large = tiles.filter((r) => !r.small).map((r) => r.id);
+  const small = tiles.filter((r) => r.small).map((r) => r.id);
+  const position = (id: string) => (large.includes(id) ? large.indexOf(id) : small.includes(id) ? large.length + small.indexOf(id) : Infinity);
+  const listed = [...state.rooms].sort((a, b) => position(a.id) - position(b.id) || 0);
+  const move = (id: string, kind: string[], step: -1 | 1) =>
+    run(async () => void (await call('rooms/order', { ids: moveTile(state.rooms.map((r) => r.id), kind, id, step) })));
 
   return (
     <main className="room setup">
@@ -129,17 +132,23 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
         <section className="card">
           <h2>Rooms</h2>
           {listed.length > 0 && (
-            <p className="note">Arrows change the order on the dashboard. "All off" still includes hidden rooms.</p>
+            <p className="note">Arrows change the order on the dashboard; Large or Small sets the tile size. "All off" still includes hidden rooms.</p>
           )}
           {listed.map((room) => {
-            const place = tileIds.indexOf(room.id);
+            const kind = room.small ? small : large;
+            const place = kind.indexOf(room.id);
             return (
               <div className="row" key={room.id}>
                 <span className="name">{room.name}{room.zone && ' (zone)'}</span>
                 {place >= 0 && (
                   <>
-                    <button disabled={busy || place === 0} onClick={() => move(room.id, -1)} aria-label={`Move ${room.name} up`}>▲</button>
-                    <button disabled={busy || place === tileIds.length - 1} onClick={() => move(room.id, 1)} aria-label={`Move ${room.name} down`}>▼</button>
+                    <button disabled={busy || place === 0} onClick={() => move(room.id, kind, -1)} aria-label={`Move ${room.name} up`}>▲</button>
+                    <button disabled={busy || place === kind.length - 1} onClick={() => move(room.id, kind, 1)} aria-label={`Move ${room.name} down`}>▼</button>
+                    <button
+                      onClick={() => run(async () => void (await call('rooms/size', { roomId: room.id, small: !room.small })))}
+                    >
+                      {room.small ? 'Small' : 'Large'}
+                    </button>
                   </>
                 )}
                 <button

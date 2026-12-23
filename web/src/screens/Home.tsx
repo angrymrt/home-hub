@@ -18,7 +18,9 @@ export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now
   }, [confirming]);
 
   const cancelHold = () => window.clearTimeout(holdTimer.current);
-  const tiles = dashboardOf(state.rooms);
+  const all = dashboardOf(state.rooms);
+  const tiles = all.filter((t) => !t.room.small);
+  const small = all.filter((t) => t.room.small);
   const grid = gridFor(tiles.length);
 
   return (
@@ -58,6 +60,13 @@ export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now
           <Tile key={room.id} hub={hub} state={state} room={room} zones={zones} open={() => open({ name: 'room', roomId: room.id })} />
         ))}
       </section>
+      {small.length > 0 && (
+        <section className="small-tiles">
+          {small.map(({ room }) => (
+            <SmallTile key={room.id} hub={hub} state={state} room={room} open={() => open({ name: 'room', roomId: room.id })} />
+          ))}
+        </section>
+      )}
     </main>
   );
 }
@@ -104,6 +113,50 @@ function Tile({ hub, state, room, zones, open }: { hub: Hub; state: HubState; ro
           </div>
         )}
       </div>
+    </article>
+  );
+}
+
+/** One row: tap to switch, the arrow opens the room for dimming and everything else. */
+function SmallTile({ hub, state, room, open }: { hub: Hub; state: HubState; room: Room; open: () => void }) {
+  const light = room.lightGroupId ? state.lights[room.lightGroupId] : undefined;
+  const speakers = room.speakerIds.map((id) => state.speakers[id]).filter((s) => s !== undefined);
+  const failed = [room.lightGroupId, ...room.speakerIds].some((id) => id && hub.failed.has(id));
+  const lit = light?.online && light.on;
+  const playing = speakers.some((s) => s.online && s.power);
+
+  return (
+    <article className={['small-tile', lit && 'lit', playing && 'playing', failed && 'failed'].filter(Boolean).join(' ')}>
+      {light ? (
+        <button
+          className={lit ? 'small-main on' : 'small-main'}
+          disabled={!light.online}
+          aria-pressed={lit}
+          onClick={() => hub.send({ type: 'lights.set', lightGroupId: light.id, on: !light.on })}
+        >
+          <b>{room.name}</b>
+          <span>{!light.online ? 'Offline' : light.on ? 'ON' : 'OFF'}</span>
+        </button>
+      ) : (
+        <span className="small-main">
+          <b>{room.name}</b>
+        </span>
+      )}
+      {speakers.map((speaker) => (
+        <button
+          key={speaker.id}
+          className={speaker.online && speaker.power ? 'small-music on' : 'small-music'}
+          disabled={!speaker.online}
+          aria-pressed={speaker.online && speaker.power}
+          aria-label={`Music ${speaker.name}`}
+          onClick={() => hub.send({ type: 'speaker.set', speakerId: speaker.id, power: !speaker.power })}
+        >
+          🔊
+        </button>
+      ))}
+      <button className="small-open" onClick={open} aria-label={`Open ${room.name}`}>
+        ›
+      </button>
     </article>
   );
 }

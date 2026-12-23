@@ -67,6 +67,17 @@ header { display: flex; align-items: center; gap: 20px; }
 .tile.playing { border-color: var(--music); }
 .tile.lit { border-color: var(--on); }
 .tile.failed, .card.failed { border-color: var(--danger); animation: shake 0.4s; }
+.small-tiles { flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.small-tile { display: flex; gap: 6px; background: var(--card); border: 4px solid transparent; border-radius: 20px; padding: 6px; }
+.small-tile.playing { border-color: var(--music); }
+.small-tile.lit { border-color: var(--on); }
+.small-tile.failed { border-color: var(--danger); animation: shake 0.4s; }
+.small-tile button { min-height: 56px; }
+.small-main { flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 14px; }
+.small-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.small-music, .small-open { flex: none; min-width: 56px; padding: 0 12px; }
+.small-music.on { background: var(--music); color: #fff; }
+.setup .columns { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
 .tile-title { flex: none; min-height: 48px; background: transparent; display: flex; justify-content: space-between; align-items: center; padding: 0 4px; text-align: left; }
 .tile-title h2 { font-size: 1.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-title small { display: inline-block; margin-left: 10px; font-size: 0.8rem; font-weight: 400; color: var(--muted); }

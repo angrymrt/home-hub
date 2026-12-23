@@ -61,7 +61,7 @@ it('maps a touch on the dimmer to a brightness, clamped at both ends', () => {
 });
 
 it('puts a zone inside its room, and gives it a tile when the room is hidden', () => {
-  const room = (id: string, parentId?: string, hidden = false) => ({ id, name: id, parentId, hidden, speakerIds: [] });
+  const room = (id: string, parentId?: string, hidden = false) => ({ id, name: id, parentId, hidden, small: false, speakerIds: [] });
   const layout = (hideLiving: boolean) =>
     dashboardOf([room('living', undefined, hideLiving), room('table', 'living'), room('downstairs')]).map((t) => [
       t.room.id,
