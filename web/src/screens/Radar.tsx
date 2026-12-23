@@ -29,7 +29,9 @@ export function Radar({ weather }: { weather: Weather }) {
   }, [available]);
 
   const { frames, rain } = state;
-  const count = rain.length || frames.length;
+  // The graph's times, or the pictures' own when the graph could not be read.
+  const times = rain.length ? rain : frames;
+  const count = times.length;
   useEffect(() => {
     if (!playing) return;
     const timer = window.setInterval(() => setStep((s) => s + 1), 500);
@@ -45,7 +47,7 @@ export function Radar({ weather }: { weather: Weather }) {
   }
 
   const index = count ? step % count : 0;
-  const time = Date.parse((rain[index] ?? frames[index])?.time ?? '');
+  const time = Date.parse(times[index]?.time ?? '');
   // The picture nearest to the chosen time among those that have arrived.
   const distance = (f: { time: string }) => Math.abs(Date.parse(f.time) - time);
   const frame = frames.reduce<RadarState['frames'][number] | undefined>(
@@ -55,6 +57,7 @@ export function Radar({ weather }: { weather: Weather }) {
   const hourLabel = Number.isNaN(time) ? '' : `${String(new Date(time + 30 * 60_000).getHours()).padStart(2, '0')}:00`;
   const hour = weather.hours.find((h) => h.time === hourLabel) ?? weather.hours[0];
   const mm = rain[index]?.mmPerHour;
+  const timeline = times.map((t, i) => ({ time: t.time, mmPerHour: rain[i]?.mmPerHour ?? 0 }));
 
   return (
     <figure className="radar">
@@ -78,7 +81,8 @@ export function Radar({ weather }: { weather: Weather }) {
       </div>
       <RadarMap weather={weather} frames={frames} shown={frame?.url} />
       <Timeline
-        rain={rain}
+        rain={timeline}
+        failed={state.failed}
         index={index}
         playing={playing}
         onToggle={() => setPlaying(!playing)}
@@ -94,9 +98,13 @@ export function Radar({ weather }: { weather: Weather }) {
   );
 }
 
-function Timeline(props: { rain: RadarState['rain']; index: number; playing: boolean; onToggle: () => void; onSeek: (index: number) => void }) {
+function Timeline(props: { rain: RadarState['rain']; failed?: boolean; index: number; playing: boolean; onToggle: () => void; onSeek: (index: number) => void }) {
   const { rain, index } = props;
-  if (rain.length < 2) return <div className="radar-timeline empty">Loading rain{'\u2026'}</div>;
+  if (rain.length < 2) return (
+    <div className="radar-timeline empty">
+      {props.failed ? 'The rain forecast is not available right now. Trying again.' : 'Loading rain\u2026'}
+    </div>
+  );
   const start = Date.parse(rain[0]!.time);
   const span = Date.parse(rain.at(-1)!.time) - start;
   const percent = (time: number) => ((time - start) / span) * 100;

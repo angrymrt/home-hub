@@ -69,3 +69,19 @@ it('fetches a map tile once and refuses impossible ones', async () => {
     assert.equal(await radar.tile(layer, z, x, y), undefined);
   }
 });
+
+it('says so when KNMI fails, and keeps the map when only the graph fails', async () => {
+  const down = new RainRadar(async () => new Response('', { status: 429 }), 0);
+  await down.refresh();
+  assert.equal(down.state(town).failed, true);
+
+  const noGraph = new RainRadar(async (input) => {
+    const url = String(input);
+    if (url.includes('GetFeatureInfo')) return new Response('<error/>');
+    if (url.includes('GetCapabilities')) return new Response('<Dimension name="reference_time" default="2026-12-23T17:20:00Z">');
+    return new Response(png);
+  }, 0);
+  noGraph.state(town);
+  for (let i = 0; i < 300 && noGraph.state(town).frames.length < 25; i++) await sleep(10);
+  assert.deepEqual([noGraph.state(town).frames.length, noGraph.state(town).rain.length], [25, 0]);
+});

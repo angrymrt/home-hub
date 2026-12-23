@@ -3,6 +3,7 @@
 // KNMI's anonymous access allows about one request a second: https://developer.dataplatform.knmi.nl/wms
 import { setTimeout as sleep } from 'node:timers/promises';
 import { radarArea, type RadarState, type TileLayer } from '../../../../shared/radar.ts';
+import { log } from '../../core/log.ts';
 
 const WMS = 'https://anonymous.api.dataplatform.knmi.nl/wms/adaguc-server?DATASET=radar_forecast_2.0&SERVICE=WMS&VERSION=1.3.0';
 const tileUrl: Record<TileLayer, (z: number, x: number, y: number) => string> = {
@@ -11,6 +12,8 @@ const tileUrl: Record<TileLayer, (z: number, x: number, y: number) => string> = 
 };
 const FRESH_MS = 5 * 60_000; // KNMI publishes every 5 minutes
 const STALE_MS = 30 * 60_000;
+const RETRY_MS = 30_000;
+const HUNG_MS = 3 * 60_000; // a full download takes about half a minute
 const STEP_MS = 5 * 60_000;
 const FRAMES = 25; // now up to two hours ahead
 
@@ -40,7 +43,8 @@ export class RainRadar {
   #frames = new Map<number, Uint8Array>();
   #checked = 0;
   #loaded = 0;
-  #loading = false;
+  #loadingSince = 0; // 0 when idle
+  #failed = false;
   #tiles = new Map<string, Uint8Array>();
   #rain: RadarState['rain'] = [];
   #rainFor = ''; // run and town the values belong to
@@ -56,13 +60,15 @@ export class RainRadar {
     const moved = point.latitude !== this.#point?.latitude || point.longitude !== this.#point.longitude;
     this.#point = point;
     if (moved) [this.#rain, this.#rainFor, this.#checked] = [[], '', 0];
-    if (!this.#loading && Date.now() - this.#checked >= FRESH_MS) void this.refresh();
-    if (Date.now() - this.#loaded >= STALE_MS) return { frames: [], rain: [] }; // old rain is misleading
+    if (Date.now() - this.#checked >= FRESH_MS) void this.refresh();
+    const failed = this.#failed || undefined;
+    if (Date.now() - this.#loaded >= STALE_MS) return { frames: [], rain: [], failed }; // old rain is misleading
     return {
       frames: [...this.#frames.keys()]
         .sort((a, b) => a - b)
         .map((time) => ({ time: new Date(time).toISOString(), url: `/api/radar/frame/${time}` })),
       rain: this.#rain,
+      failed,
     };
   }
 
@@ -71,19 +77,24 @@ export class RainRadar {
   }
 
   async refresh(): Promise<void> {
-    if (this.#loading) return;
-    this.#loading = true;
+    // A download that never finished must not block all later ones.
+    if (Date.now() - this.#loadingSince < HUNG_MS) return;
+    this.#loadingSince = Date.now();
     this.#checked = Date.now();
     try {
       const capabilities = await (await this.#get(`${WMS}&REQUEST=GetCapabilities`)).text();
       const run = /name="reference_time"[^>]*default="([^"]+)"/.exec(capabilities)?.[1];
       const start = Date.parse(run ?? '');
-      if (!run || Number.isNaN(start)) return;
+      if (!run || Number.isNaN(start)) throw new Error('No forecast time in the answer');
       if (run === this.#run) {
         this.#loaded = Date.now();
-        if (this.#frames.size === FRAMES && this.#rainFor) return;
+        if (this.#frames.size === FRAMES && this.#rainFor) {
+          this.#failed = false;
+          return;
+        }
       }
-      await this.#readPoint(run, start);
+      // The graph is extra: without it the map must still load.
+      await this.#readPoint(run, start).catch((error: Error) => log(`radar graph: ${error.message}`));
       const [west, south] = mercator(radarArea.west, radarArea.south);
       const [east, north] = mercator(radarArea.east, radarArea.north);
       const query =
@@ -104,10 +115,14 @@ export class RainRadar {
         this.#run = run;
         this.#loaded = Date.now();
       }
-    } catch {
-      // Keep what there is; the next request tries again.
+      this.#failed = false;
+    } catch (error) {
+      // Keep what there is, and try again soon rather than in five minutes.
+      log(`radar: ${(error as Error).message}`);
+      this.#failed = true;
+      this.#checked = Date.now() - FRESH_MS + RETRY_MS;
     } finally {
-      this.#loading = false;
+      this.#loadingSince = 0;
     }
   }
 
@@ -150,7 +165,7 @@ export class RainRadar {
 
   async #get(url: string): Promise<Response> {
     const response = await this.#fetch(url, { signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) throw new Error('The map service did not answer');
+    if (!response.ok) throw new Error(`The map service answered ${response.status}`);
     return response;
   }
 }

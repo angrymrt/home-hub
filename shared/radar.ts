@@ -8,4 +8,6 @@ export interface RadarState {
   frames: { time: string; url: string }[];
   /** Forecast rain at the chosen town, every 5 minutes. */
   rain: { time: string; mmPerHour: number }[];
+  /** The last download failed; it is being retried. */
+  failed?: boolean;
 }
