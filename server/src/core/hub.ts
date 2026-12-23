@@ -3,9 +3,11 @@ import type { Command, CommandResult } from '../../../shared/commands.ts';
 import type { HubState, Room, Speaker, LightGroup } from '../../../shared/model.ts';
 import type { AudioAdapter, LightsAdapter } from '../adapters/types.ts';
 import { RainRadar } from '../adapters/weather/radar.ts';
+import { CalendarService } from '../adapters/calendar/service.ts';
 import { WasteService } from '../adapters/waste/ximmio.ts';
 import { WeatherService } from '../adapters/weather/openMeteo.ts';
 import type { ConfigStore } from './config.ts';
+import { SecretStore } from './secrets.ts';
 import { log } from './log.ts';
 
 const byId = <T extends { id: string }>(items: T[]): Record<string, T> =>
@@ -62,12 +64,14 @@ export class Hub {
   config: ConfigStore;
   weather: WeatherService;
   waste: WasteService;
+  calendar: CalendarService;
+  secrets: SecretStore;
   radar = new RainRadar();
   timeoutMs: number;
   #rev = 0;
   #listeners = new Set<(state: HubState) => void>();
 
-  constructor(lights: LightsAdapter, audio: AudioAdapter, config: ConfigStore, timeoutMs = 5000) {
+  constructor(lights: LightsAdapter, audio: AudioAdapter, config: ConfigStore, timeoutMs = 5000, secrets = new SecretStore()) {
     this.lights = lights;
     this.audio = audio;
     this.config = config;
@@ -76,6 +80,9 @@ export class Hub {
     this.weather.onChange(() => this.changed());
     this.waste = new WasteService(() => config.current.waste);
     this.waste.onChange(() => this.changed());
+    this.secrets = secrets;
+    this.calendar = new CalendarService(() => secrets.calendars);
+    this.calendar.onChange(() => this.changed());
     lights.onChange(() => this.changed());
     audio.onChange(() => this.changed());
   }
@@ -83,6 +90,7 @@ export class Hub {
   async start(): Promise<void> {
     void this.weather.refresh(); // never delays startup
     void this.waste.refresh();
+    void this.calendar.refresh();
     // One integration failing to start must not take the other one down.
     for (const [name, adapter] of [['lights', this.lights], ['audio', this.audio]] as const) {
       await adapter.start().catch((error: Error) => log(`${name} failed to start: ${error.message}`));
@@ -123,6 +131,8 @@ export class Hub {
       // A speaker that fits no room gets its own tile, so it can never silently disappear.
       else rooms.push({ id: `room-${speaker.id}`, name: speaker.name, speakerIds: [speaker.id] });
     }
+    const calendar = this.calendar.snapshot();
+    if (calendar) rooms.push({ id: 'calendar', name: 'Calendar', calendar: true, speakerIds: [] });
     const position = (id: string) => (roomOrder.indexOf(id) + 1 || Infinity);
     rooms.sort((a, b) => position(a.id) - position(b.id) || 0); // Infinity - Infinity is NaN
     return {
@@ -134,6 +144,7 @@ export class Hub {
       settings,
       weather: this.weather.snapshot(),
       waste: this.waste.snapshot(),
+      calendar,
     };
   }
 

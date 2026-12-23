@@ -97,6 +97,30 @@ const nl: Record<string, string> = {
   'Packaging': 'PMD',
   'Plastic': 'Plastic',
   'Christmas trees': 'Kerstbomen',
+  // Calendar
+  'Calendar': 'Agenda',
+  'More': 'Meer',
+  'All day': 'Hele dag',
+  'Until {date}': 'T/m {date}',
+  'Nothing planned.': 'Niets gepland.',
+  'In Google Calendar on a computer: Settings, pick the calendar, "Integrate calendar", copy the "Secret address in iCal format". Keep that address private.':
+    'In Google Agenda op een computer: Instellingen, kies de agenda, "Agenda integreren", kopieer het "Geheime adres in iCal-indeling". Houd dat adres privé.',
+  'Calendar added.': 'Agenda toegevoegd.',
+  'Show': 'Tonen',
+  'Hide': 'Verbergen',
+  'That is the CalDAV address. Copy the "Secret address in iCal format" instead.': 'Dat is het CalDAV-adres. Kopieer het "Geheime adres in iCal-indeling".',
+  'That is the embed link. Copy the "Secret address in iCal format" instead.': 'Dat is de insluitlink. Kopieer het "Geheime adres in iCal-indeling".',
+  'That is the public address. Copy the "Secret address in iCal format" instead.': 'Dat is het openbare adres. Kopieer het "Geheime adres in iCal-indeling".',
+  'That is a link to Google Calendar itself. The secret address contains "private-" and ends in ".ics".':
+    'Dat is een link naar Google Agenda zelf. Het geheime adres bevat "private-" en eindigt op ".ics".',
+  'That address asks you to sign in, so it is not the secret iCal address.': 'Dat adres vraagt om in te loggen, dus het is niet het geheime iCal-adres.',
+  'No calendar at that address. Copy all of it, and check it was not reset.': 'Geen agenda op dat adres. Kopieer het helemaal en controleer of het niet opnieuw is ingesteld.',
+  'Name, for example Family': 'Naam, bijvoorbeeld Gezin',
+  'Secret iCal address': 'Geheim iCal-adres',
+  'Colour {number}': 'Kleur {number}',
+  'Events on the tile': 'Afspraken op de tegel',
+  'Paste the full iCal address, starting with https://': 'Plak het volledige iCal-adres, beginnend met https://',
+  'That address is not an iCal calendar': 'Dat adres is geen iCal-agenda',
   // Setup
   'Setup': 'Instellingen',
   'Working…': 'Bezig…',
@@ -193,6 +217,7 @@ const nl: Record<string, string> = {
 /** Messages that carry a name or number. */
 const patterns: [RegExp, string][] = [
   [/^(.+) is offline$/, '$1 is offline'],
+  [/^The calendar address answered (\d+)$/, 'Het agenda-adres antwoordde $1'],
   [/^(\d+) device\(s\) did not turn off$/, '$1 apparaat/apparaten gingen niet uit'],
   [/^The speaker refused that \(code (.+)\)$/, 'De speaker weigerde dit (code $1)'],
   [/^The waste calendar answered (\d+)$/, 'De afvalkalender antwoordde $1'],

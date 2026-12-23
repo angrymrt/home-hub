@@ -28,6 +28,7 @@
     "vite": "^8.4.5"
   },
   "dependencies": {
+    "ical.js": "^2.2.1",
     "multicast-dns": "^7.2.5"
   }
 }

@@ -5,6 +5,7 @@ import { t } from '../i18n.ts';
 import { dashboardOf, gridFor } from '../logic.ts';
 import type { Hub } from '../useHub.ts';
 import { Dimmer } from './Dimmer.tsx';
+import { CalendarTile } from './Agenda.tsx';
 import { CogIcon, PowerIcon } from './icons.tsx';
 import { VolumeBar } from './VolumeBar.tsx';
 import { WasteWidget } from './Waste.tsx';
@@ -74,15 +75,23 @@ export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now
         className="tiles"
         style={{ gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${grid.rows}, minmax(0, 1fr))` }}
       >
-        {tiles.map(({ room, zones }) => (
+        {tiles.map(({ room, zones }) =>
+          room.calendar ? (
+            <CalendarTile key={room.id} state={state} now={now} open={() => open({ name: 'calendar' })} />
+          ) : (
           <Tile key={room.id} hub={hub} state={state} room={room} zones={zones} open={() => open({ name: 'room', roomId: room.id })} />
-        ))}
+          ),
+        )}
       </section>
       {small.length > 0 && (
         <section className="small-tiles">
-          {small.map(({ room }) => (
-            <SmallTile key={room.id} hub={hub} state={state} room={room} open={() => open({ name: 'room', roomId: room.id })} />
-          ))}
+          {small.map(({ room }) =>
+            room.calendar ? (
+              <CalendarTile key={room.id} state={state} now={now} small open={() => open({ name: 'calendar' })} />
+            ) : (
+              <SmallTile key={room.id} hub={hub} state={state} room={room} open={() => open({ name: 'room', roomId: room.id })} />
+            ),
+          )}
         </section>
       )}
     </main>

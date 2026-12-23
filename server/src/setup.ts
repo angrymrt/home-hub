@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { feedUrl, wrongGoogleAddress } from './adapters/calendar/service.ts';
 import type { Hub } from './core/hub.ts';
 
 export type SetupRoutes = Record<string, (body: Record<string, unknown>) => Promise<unknown>>;
@@ -72,6 +73,30 @@ export function setupRoutes(hub: Hub): SetupRoutes {
       }
       hub.config.update({ place: { name: text(body.name, 100), latitude, longitude } });
       void hub.weather.refresh();
+      return done();
+    },
+    'calendar/add': async (body) => {
+      const colour = text(body.colour, 7);
+      if (!/^#[0-9a-f]{6}$/i.test(colour)) throw new Error('Invalid value');
+      if (hub.secrets.calendars.length >= 8) throw new Error('Invalid value');
+      const feed = { id: `cal-${randomUUID()}`, name: text(body.name, 30), colour, url: feedUrl(text(body.url, 600)) };
+      const wrong = wrongGoogleAddress(feed.url);
+      if (wrong) throw new Error(wrong);
+      await hub.calendar.read(feed); // refuse an address that does not work
+      hub.secrets.saveCalendars([...hub.secrets.calendars, feed]);
+      await hub.calendar.refresh();
+      return done();
+    },
+    'calendar/remove': async (body) => {
+      const id = text(body.calendarId, 100);
+      hub.secrets.saveCalendars(hub.secrets.calendars.filter((c) => c.id !== id));
+      await hub.calendar.refresh();
+      return done();
+    },
+    'calendar/count': async (body) => {
+      const calendarEvents = Number(body.count);
+      if (!Number.isInteger(calendarEvents) || calendarEvents < 1 || calendarEvents > 15) throw new Error('Invalid value');
+      hub.config.update({ settings: { ...hub.config.current.settings, calendarEvents } });
       return done();
     },
     'waste/find': (body) => {

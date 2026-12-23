@@ -102,6 +102,8 @@ export interface Room {
   name: string;
   lightGroupId?: string;
   zone?: boolean;
+  /** The calendar is placed, sized and hidden like a room. */
+  calendar?: boolean;
   parentId?: string;
   speakerIds: string[];
   /** Left off the dashboard by choice. "All off" still includes it. */
@@ -113,6 +115,7 @@ export interface Room {
 export interface Settings {
   maxVolume: number; // 0-100, enforced by the backend
   language: 'en' | 'nl';
+  calendarEvents: number; // how many the dashboard tile lists
 }
 
 export interface WasteAddress {
@@ -131,6 +134,30 @@ export interface Waste {
   mock: boolean;
 }
 
+export interface CalendarSource {
+  id: string;
+  name: string;
+  colour: string;
+  online: boolean;
+}
+
+export interface CalendarEvent {
+  id: string;
+  calendarId: string;
+  title: string;
+  location?: string;
+  /** "YYYY-MM-DD" for all-day events (end is the day after), otherwise an ISO moment. */
+  start: string;
+  end: string;
+  allDay: boolean;
+}
+
+export interface Calendar {
+  sources: CalendarSource[];
+  events: CalendarEvent[];
+  mock: boolean;
+}
+
 export interface HubState {
   rev: number;
   rooms: Room[];
@@ -140,6 +167,7 @@ export interface HubState {
   settings: Settings;
   weather?: Weather;
   waste?: Waste;
+  calendar?: Calendar;
 }
 
 export interface FoundDevice {

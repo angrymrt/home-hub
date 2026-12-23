@@ -26,6 +26,14 @@ export const nextPickup = (waste: Waste, now: Date) => waste.pickups.find((p) =>
 /** "Today" and "Tomorrow" are translated; weekdays and dates already come in the language. */
 const whenText = (label: string) => (label === 'Today' ? t('Today') : label === 'Tomorrow' ? t('Tomorrow') : label);
 
+/** Collection days as agenda entries. */
+export const wasteEntries = (waste: Waste | undefined) =>
+  (waste?.pickups ?? []).map((p) => ({
+    date: p.date,
+    title: p.types.map((type) => t(kind(type)[0])).join(' + '),
+    colour: kind(p.types[0]!)[1],
+  }));
+
 /** On the home and idle screens. The day before, it stands out as a reminder. */
 export function WasteWidget({ waste, now, onOpen }: { waste: Waste; now: Date; onOpen?: () => void }) {
   const next = nextPickup(waste, now);

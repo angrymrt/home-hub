@@ -13,6 +13,8 @@ export interface HueCredentials {
 
 export interface Secrets {
   hue?: HueCredentials;
+  /** Private iCal addresses. */
+  calendars?: { id: string; name: string; colour: string; url: string }[];
 }
 
 export class SecretStore {
@@ -24,10 +26,21 @@ export class SecretStore {
     this.#path = dataDir ? join(dataDir, 'secrets.json') : undefined;
     this.#current = this.#path ? readJson<Secrets>(this.#path, {}) : {};
     if (this.#current.hue) registerSecret(this.#current.hue.appKey);
+    for (const calendar of this.calendars) registerSecret(calendar.url);
   }
 
   get hue(): HueCredentials | undefined {
     return this.#current.hue;
+  }
+
+  get calendars() {
+    return this.#current.calendars ?? [];
+  }
+
+  saveCalendars(calendars: NonNullable<Secrets['calendars']>): void {
+    for (const calendar of calendars) registerSecret(calendar.url);
+    this.#current = { ...this.#current, calendars };
+    if (this.#path) writeJson(this.#path, this.#current);
   }
 
   saveHue(hue: HueCredentials): void {

@@ -4,6 +4,8 @@ import { t } from '../i18n.ts';
 import { dashboardOf, moveTile } from '../logic.ts';
 import { post, type Hub } from '../useHub.ts';
 
+const colours = ['#4f8cff', '#ff7aa2', '#3ecf8e', '#f5b13d', '#a57cf0', '#ff6b4a'];
+
 export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBack: () => void }) {
   const [bridges, setBridges] = useState<FoundDevice[]>();
   const [speakers, setSpeakers] = useState<FoundDevice[]>();
@@ -11,6 +13,9 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
   const [busy, setBusy] = useState(false);
   const [roomName, setRoomName] = useState('');
   const [town, setTown] = useState('');
+  const [feed, setFeed] = useState({ name: '', url: '', colour: colours[0]! });
+  const [feedError, setFeedError] = useState('');
+  const [showAddress, setShowAddress] = useState(false);
   const [postcode, setPostcode] = useState('');
   const [houseNumber, setHouseNumber] = useState('');
   const [homes, setHomes] = useState<WasteMatch[]>();
@@ -143,7 +148,7 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
             const place = kind.indexOf(room.id);
             return (
               <div className="room-row" key={room.id}>
-                <span className="name">{room.name}{room.zone && ` (${t('zone')})`}</span>
+                <span className="name">{room.calendar ? t('Calendar') : room.name}{room.zone && ` (${t('zone')})`}</span>
                 {place >= 0 && (
                   <>
                     <button disabled={busy || place === 0} onClick={() => move(room.id, kind, -1)} aria-label={t('Move {name} up', { name: room.name })}>▲</button>
@@ -174,7 +179,7 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
                   run(async () => void (await call('speakers/assign', { speakerId: speaker.id, roomId: e.target.value })))
                 }
               >
-                {state.rooms.map((room) => (
+                {state.rooms.filter((r) => !r.calendar).map((room) => (
                   <option key={room.id} value={room.id}>{room.name}</option>
                 ))}
               </select>
@@ -225,6 +230,86 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
               </button>
             </>
           )}
+        </section>
+
+        <section className="card">
+          <h2>{t('Calendar')} {state.calendar?.mock && <em>{t('Demo')}</em>}</h2>
+          {!state.calendar?.mock &&
+            state.calendar?.sources.map((source) => (
+              <div className="row" key={source.id}>
+                <span className="dot" style={{ background: source.colour }} />
+                <span className="name">{source.name}{!source.online && ` (${t('offline')})`}</span>
+                <button disabled={busy} onClick={() => run(async () => void (await call('calendar/remove', { calendarId: source.id })))}>
+                  {t('Remove')}
+                </button>
+              </div>
+            ))}
+          <p className="note">{t('In Google Calendar on a computer: Settings, pick the calendar, "Integrate calendar", copy the "Secret address in iCal format". Keep that address private.')}</p>
+          <form
+            className="stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setFeedError('');
+              void run(async () => {
+                try {
+                  await call('calendar/add', feed);
+                } catch (error) {
+                  // Shown by the form: the message at the top of the page may be out of view.
+                  setFeedError((error as Error).message);
+                  return;
+                }
+                setFeed({ name: '', url: '', colour: colours[(colours.indexOf(feed.colour) + 1) % colours.length]! });
+                setMessage(t('Calendar added.'));
+              });
+            }}
+          >
+            <input value={feed.name} maxLength={30} placeholder={t('Name, for example Family')} onChange={(e) => setFeed({ ...feed, name: e.target.value })} />
+            <div className="row">
+              <input
+                type={showAddress ? 'text' : 'password'}
+                autoComplete="off"
+                value={feed.url}
+                maxLength={600}
+                placeholder={t('Secret iCal address')}
+                aria-invalid={!!feedError}
+                onChange={(e) => {
+                  setFeed({ ...feed, url: e.target.value });
+                  setFeedError('');
+                }}
+              />
+              <button type="button" onClick={() => setShowAddress(!showAddress)}>
+                {showAddress ? t('Hide') : t('Show')}
+              </button>
+            </div>
+            <div className="choices">
+              {colours.map((colour) => (
+                <button
+                  type="button"
+                  key={colour}
+                  className={colour === feed.colour ? 'swatch chosen' : 'swatch'}
+                  style={{ background: colour }}
+                  aria-label={t('Colour {number}', { number: colours.indexOf(colour) + 1 })}
+                  aria-pressed={colour === feed.colour}
+                  onClick={() => setFeed({ ...feed, colour })}
+                />
+              ))}
+            </div>
+            <button disabled={busy || !feed.name.trim() || !feed.url.trim()}>{busy ? t('Working…') : t('Add')}</button>
+            {feedError && <p className="error" role="alert">{t(feedError)}</p>}
+          </form>
+          <label className="row">
+            {t('Events on the tile')}
+            <input
+              type="number"
+              min={1}
+              max={15}
+              value={state.settings.calendarEvents}
+              onChange={(e) => {
+                const count = Number(e.target.value);
+                if (count >= 1 && count <= 15) void run(async () => void (await call('calendar/count', { count })));
+              }}
+            />
+          </label>
         </section>
 
         <section className="card">

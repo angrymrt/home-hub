@@ -1,6 +1,6 @@
 // UI logic without React or the DOM, so it can be tested with node:test.
 import { applyCommand, commandKey, type Command, type CommandResult } from '../../shared/commands.ts';
-import type { HubState, Room } from '../../shared/model.ts';
+import type { Calendar, HubState, Room } from '../../shared/model.ts';
 
 /** What the screen shows: the backend's state plus everything still waiting for confirmation. */
 export const viewOf = (state: HubState, pending: Command[]): HubState => pending.reduce(applyCommand, state);
@@ -145,4 +145,44 @@ export function dayLabel(date: string, now: Date, locale = 'en-GB'): string | un
   // A weekday name is only clear within a week.
   const format: Intl.DateTimeFormatOptions = days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' };
   return new Date(Date.UTC(y!, m! - 1, d, 12)).toLocaleDateString(locale, { ...format, timeZone: 'UTC' });
+}
+
+export interface AgendaItem {
+  id: string;
+  title: string;
+  colour: string;
+  location?: string;
+  allDay: boolean;
+  start: Date;
+  end: Date;
+}
+
+/** "YYYY-MM-DD" as midnight here, not in UTC. */
+const localDay = (date: string) => new Date(`${date}T00:00:00`);
+
+/** Calendar events and waste collections in one list, without what is over, soonest first. */
+export function agendaOf(
+  calendar: Calendar | undefined,
+  waste: { date: string; title: string; colour: string }[],
+  now: Date,
+): AgendaItem[] {
+  const colours = new Map(calendar?.sources.map((s) => [s.id, s.colour]));
+  const events = (calendar?.events ?? []).map((e) => ({
+    id: e.id,
+    title: e.title,
+    location: e.location,
+    allDay: e.allDay,
+    colour: colours.get(e.calendarId) ?? '#8a94a6',
+    start: e.allDay ? localDay(e.start) : new Date(e.start),
+    end: e.allDay ? localDay(e.end) : new Date(e.end),
+  }));
+  const bins = waste.map((w) => {
+    const start = localDay(w.date);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    return { id: `waste:${w.date}`, title: w.title, colour: w.colour, allDay: true, start, end };
+  });
+  return [...events, ...bins]
+    .filter((item) => item.end > now)
+    .sort((a, b) => a.start.getTime() - b.start.getTime() || Number(b.allDay) - Number(a.allDay));
 }

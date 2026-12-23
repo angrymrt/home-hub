@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AgendaScreen } from './screens/Agenda.tsx';
 import { Forecast } from './screens/Forecast.tsx';
 import { Home } from './screens/Home.tsx';
 import { Idle } from './screens/Idle.tsx';
@@ -10,7 +11,7 @@ import { useHub } from './useHub.ts';
 
 const IDLE_AFTER_MS = 120_000;
 
-export type Screen = { name: 'home' } | { name: 'setup' } | { name: 'weather' } | { name: 'waste' } | { name: 'room'; roomId: string };
+export type Screen = { name: 'home' } | { name: 'setup' } | { name: 'weather' } | { name: 'waste' } | { name: 'calendar' } | { name: 'room'; roomId: string };
 
 export function App() {
   const hub = useHub();
@@ -53,6 +54,8 @@ export function App() {
         <Forecast weather={state.weather} onBack={() => setScreen({ name: 'home' })} />
       ) : screen.name === 'waste' && state.waste ? (
         <WasteScreen waste={state.waste} now={now} onBack={() => setScreen({ name: 'home' })} />
+      ) : screen.name === 'calendar' ? (
+        <AgendaScreen state={state} now={now} onBack={() => setScreen({ name: 'home' })} />
       ) : room ? (
         <RoomScreen hub={hub} state={state} room={room} onBack={() => setScreen({ name: 'home' })} />
       ) : (

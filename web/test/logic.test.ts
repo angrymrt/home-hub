@@ -3,7 +3,7 @@ import { it } from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import type { Command, CommandResult } from '../../shared/commands.ts';
 import type { HubState } from '../../shared/model.ts';
-import { CommandQueue, beaufort, dayLabel, dashboardOf, gridFor, levelAt, moveTile, project, tilesFor, viewOf, volumeAt } from '../src/logic.ts';
+import { CommandQueue, agendaOf, beaufort, dayLabel, dashboardOf, gridFor, levelAt, moveTile, project, tilesFor, viewOf, volumeAt } from '../src/logic.ts';
 
 const state: HubState = {
   rev: 1,
@@ -11,7 +11,7 @@ const state: HubState = {
   lights: { a: { id: 'a', kind: 'room', name: 'A', online: true, on: false, brightness: 50, scenes: [] } },
   speakers: {},
   integrations: { lights: { online: true, mock: true }, audio: { online: true, mock: true } },
-  settings: { maxVolume: 60, language: 'en' },
+  settings: { maxVolume: 60, language: 'en', calendarEvents: 5 },
 };
 
 it('shows a tap at once, and the old value again once it is no longer pending', () => {
@@ -105,4 +105,17 @@ it('turns km/h into Beaufort', () => {
 it('names a collection day relative to today', () => {
   const now = new Date(2026, 11, 31, 22);
   assert.deepEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-04'].map((d) => dayLabel(d, now)), [undefined, 'Today', 'Tomorrow', 'Monday']);
+});
+
+it('mixes waste days into the agenda and drops what is over', () => {
+  const calendar = {
+    mock: false,
+    sources: [{ id: 'c', name: 'Family', colour: '#111111', online: true }],
+    events: [
+      { id: 'past', calendarId: 'c', title: 'Past', allDay: false, start: '2026-12-23T08:00:00', end: '2026-12-23T09:00:00' },
+      { id: 'later', calendarId: 'c', title: 'Dentist', allDay: false, start: '2026-12-24T09:00:00', end: '2026-12-24T10:00:00' },
+    ],
+  };
+  const items = agendaOf(calendar, [{ date: '2026-12-24', title: 'Paper', colour: '#222222' }], new Date('2026-12-23T12:00:00'));
+  assert.deepEqual(items.map((i) => [i.title, i.colour]), [['Paper', '#222222'], ['Dentist', '#111111']]);
 });

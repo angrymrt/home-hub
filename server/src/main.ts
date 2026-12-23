@@ -27,10 +27,12 @@ if (demo) {
   hub = new Hub(lights, audio, config);
   demoRoutes = mockRoutes(hub, lights, audio);
   hub.waste.demo = true;
+  hub.calendar.demo = true;
 } else {
   const caFile = join(dataDir, 'hue-ca.pem');
   const ca = existsSync(caFile) ? readFileSync(caFile, 'utf8') : undefined;
-  hub = new Hub(new HueLights(new SecretStore(dataDir), { ca }), new YamahaAudio(config), config);
+  const secrets = new SecretStore(dataDir);
+  hub = new Hub(new HueLights(secrets, { ca }), new YamahaAudio(config), config, undefined, secrets);
 }
 await hub.start();
 
