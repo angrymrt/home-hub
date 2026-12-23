@@ -99,8 +99,10 @@ const nl: Record<string, string> = {
   'Christmas trees': 'Kerstbomen',
   // Calendar
   'Calendar': 'Agenda',
-  'More': 'Meer',
   'All day': 'Hele dag',
+  'Who': 'Wie',
+  'Organiser': 'Organisator',
+  'Close': 'Sluiten',
   'Until {date}': 'T/m {date}',
   'Nothing planned.': 'Niets gepland.',
   'In Google Calendar on a computer: Settings, pick the calendar, "Integrate calendar", copy the "Secret address in iCal format". Keep that address private.':
@@ -153,6 +155,7 @@ const nl: Record<string, string> = {
   'Shown': 'Zichtbaar',
   'Hidden': 'Verborgen',
   '{name} speaker is in': 'Speaker {name} staat in',
+  'Own tile': 'Eigen tegel',
   'New room without lights': 'Nieuwe kamer zonder lampen',
   'Limits': 'Limieten',
   'Loudest volume': 'Hoogste volume',

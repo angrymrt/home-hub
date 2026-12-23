@@ -269,7 +269,6 @@ button.waste { background: transparent; min-height: 76px; padding: 0 12px; }
 .event > span { min-width: 0; display: flex; flex-direction: column; }
 .event b { font-weight: 600; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .event small { color: var(--muted); font-size: 0.8rem; }
-.more { flex: none; min-height: 48px; }
 .small-main .event b { font-size: 0.9rem; }
 .agenda-day { display: flex; flex-direction: column; gap: 10px; background: var(--card); border-radius: 16px; padding: 14px 22px; }
 .agenda-day h2 { font-size: 1.2rem; }
@@ -286,3 +285,10 @@ input[aria-invalid='true'] { outline: 2px solid var(--danger); }
 .row .name { min-width: 0; overflow-wrap: anywhere; }
 button.icon { flex: none; min-width: 56px; padding: 0 14px; display: flex; align-items: center; justify-content: center; gap: 8px; }
 button.icon.confirm { background: var(--danger); color: #fff; }
+
+button.event { background: transparent; min-height: 48px; padding: 0; border-radius: 8px; text-align: left; align-items: stretch; }
+.overlay { position: fixed; inset: 0; z-index: 2; background: #000a; display: grid; place-items: center; padding: 24px; }
+.details { width: min(640px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 14px; background: var(--card); border-top: 8px solid; border-radius: 22px; padding: 24px; user-select: text; }
+.details > * { flex: none; }
+.details p small { display: block; color: var(--muted); font-size: 0.8rem; }
+.details .description { white-space: pre-wrap; overflow-wrap: anywhere; }

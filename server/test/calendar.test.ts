@@ -6,7 +6,7 @@ import { ConfigStore } from '../src/core/config.ts';
 import { Hub } from '../src/core/hub.ts';
 import { SecretStore } from '../src/core/secrets.ts';
 import { setupRoutes } from '../src/setup.ts';
-import { eventsBetween } from '../src/adapters/calendar/ics.ts';
+import { eventsBetween, plainText } from '../src/adapters/calendar/ics.ts';
 import { CalendarService, feedUrl, wrongGoogleAddress } from '../src/adapters/calendar/service.ts';
 
 const ics = (...events: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...events, 'END:VCALENDAR'].join('\r\n');
@@ -83,4 +83,18 @@ it('edits a calendar, keeping the address when none is given', async () => {
   await setupRoutes(hub)['calendar/update']!({ calendarId: 'c', name: 'New', colour: '#4f8cff', url: '' });
   assert.deepEqual(secrets.calendars, [{ id: 'c', name: 'New', colour: '#4f8cff', url: 'https://example.com/secret.ics' }]);
   await assert.rejects(setupRoutes(hub)['calendar/update']!({ calendarId: 'c', name: 'New', colour: '#4f8cff', url: 'http://x.example' }), /iCal address/);
+});
+
+it('serves the details of an event separately, as plain text', async () => {
+  const soon = new Date(Date.now() + 86_400_000).toISOString().replace(/[-:]|\.\d+/g, '');
+  const feed = ics(
+    event('UID:x', 'SUMMARY:Party', `DTSTART:${soon}`, `DTEND:${soon}`, 'DESCRIPTION:<p>Bring <b>cake</b></p>', 'ORGANIZER;CN=Alex:mailto:a@example.com', 'ATTENDEE:mailto:sam@example.com'),
+  );
+  const service = new CalendarService(() => [{ id: 'c', name: 'F', colour: '#000000', url: 'https://example.com/a.ics' }], async () => new Response(feed));
+  await service.refresh();
+  const [shown] = service.snapshot()!.events;
+  assert.ok(!('details' in shown!));
+  assert.deepEqual(service.details(shown!.id), { description: 'Bring cake', organizer: 'Alex', attendees: ['sam@example.com'] });
+  assert.equal(service.details('unknown'), undefined);
+  assert.equal(plainText('a<br>b &amp; c'), 'a\nb & c');
 });

@@ -77,7 +77,7 @@ export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now
       >
         {tiles.map(({ room, zones }) =>
           room.calendar ? (
-            <CalendarTile key={room.id} state={state} now={now} open={() => open({ name: 'calendar' })} />
+            <CalendarTile key={room.id} state={state} now={now} open={() => open({ name: 'calendar' })} openWaste={() => open({ name: 'waste' })} />
           ) : (
           <Tile key={room.id} hub={hub} state={state} room={room} zones={zones} open={() => open({ name: 'room', roomId: room.id })} />
           ),
@@ -87,7 +87,7 @@ export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now
         <section className="small-tiles">
           {small.map(({ room }) =>
             room.calendar ? (
-              <CalendarTile key={room.id} state={state} now={now} small open={() => open({ name: 'calendar' })} />
+              <CalendarTile key={room.id} state={state} now={now} small open={() => open({ name: 'calendar' })} openWaste={() => open({ name: 'waste' })} />
             ) : (
               <SmallTile key={room.id} hub={hub} state={state} room={room} open={() => open({ name: 'room', roomId: room.id })} />
             ),

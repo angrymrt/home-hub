@@ -1,4 +1,6 @@
-import type { HubState } from '../../../shared/model.ts';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { EventDetails, HubState } from '../../../shared/model.ts';
 import { locale, t } from '../i18n.ts';
 import { agendaOf, dayLabel, type AgendaItem } from '../logic.ts';
 import { clock } from './format.ts';
@@ -22,26 +24,94 @@ function time(item: AgendaItem): string {
   return last > item.start ? t('Until {date}', { date: shortDate(last) }) : t('All day');
 }
 
-const Event = ({ item, when }: { item: AgendaItem; when: string }) => (
-  <div className="event">
-    <i style={{ background: item.colour }} />
-    <span>
-      <b>{item.title}</b>
-      <small>{when}</small>
-    </span>
-  </div>
-);
+const Event = ({ item, when, onOpen }: { item: AgendaItem; when: string; onOpen?: () => void }) => {
+  // Without onOpen it sits inside another button, which may not contain a button.
+  const Tag = onOpen ? 'button' : 'div';
+  return (
+    <Tag className="event" onClick={onOpen}>
+      <i style={{ background: item.colour }} />
+      <span>
+        <b>{item.title}</b>
+        <small>{when}</small>
+      </span>
+    </Tag>
+  );
+};
 
-export function CalendarTile({ state, now, open, small }: { state: HubState; now: Date; open: () => void; small?: boolean }) {
+/** Everything known about one event, on top of the screen. */
+function Details({ item, state, now, onClose }: { item: AgendaItem; state: HubState; now: Date; onClose: () => void }) {
+  const [details, setDetails] = useState<EventDetails>();
+  const source = state.calendar?.sources.find((s) => s.id === item.calendarId);
+
+  useEffect(() => {
+    if (!item.calendarId) return;
+    fetch(`/api/calendar/event/${encodeURIComponent(item.id)}`)
+      .then((response) => (response.ok ? response.json() : undefined))
+      .then(setDetails)
+      .catch(() => {});
+  }, [item.id, item.calendarId]);
+
+  // Do not leave it open on a panel nobody is looking at.
+  useEffect(() => {
+    const timer = window.setTimeout(onClose, 90_000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const day = item.start.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+  return createPortal(
+    <div className="overlay" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div className="details" role="dialog" aria-label={item.title} style={{ borderColor: item.colour }}>
+        <h2>{item.title}</h2>
+        <p>
+          <b>{dayName(item.start, now)}</b> {'\u00b7'} {day}
+          <br />
+          {time(item)}
+        </p>
+        {item.location && <p>{'\u{1F4CD}'} {item.location}</p>}
+        {details?.description && <p className="description">{details.description}</p>}
+        {details && details.attendees.length > 0 && (
+          <p>
+            <small>{t('Who')}</small>
+            {details.attendees.join(', ')}
+          </p>
+        )}
+        {details?.organizer && (
+          <p>
+            <small>{t('Organiser')}</small>
+            {details.organizer}
+          </p>
+        )}
+        <p>
+          <small>{t('Calendar')}</small>
+          {source?.name}
+        </p>
+        <button onClick={onClose}>{t('Close')}</button>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+type TileProps = { state: HubState; now: Date; open: () => void; openWaste: () => void; small?: boolean };
+
+export function CalendarTile({ state, now, open, openWaste, small }: TileProps) {
   const items = itemsOf(state, now).slice(0, small ? 1 : state.settings.calendarEvents);
+  const [selected, setSelected] = useState<AgendaItem>();
+  // A collection day has its own screen; an event shows its details.
+  const select = (item: AgendaItem) => (item.calendarId ? setSelected(item) : openWaste());
   const events = items.map((item) => (
-    <Event key={item.id} item={item} when={`${dayName(item.start, now)} \u00b7 ${time(item)}`} />
+    <Event
+      key={item.id}
+      item={item}
+      when={`${dayName(item.start, now)} \u00b7 ${time(item)}`}
+      onOpen={small ? undefined : () => select(item)}
+    />
   ));
 
   if (small) {
     return (
       <article className="small-tile">
-        <button className="small-main" onClick={open}>
+        <button className="small-main" onClick={items[0] && !items[0].calendarId ? openWaste : open}>
           {events.length ? events : <b>{t('Nothing planned.')}</b>}
         </button>
       </article>
@@ -54,12 +124,15 @@ export function CalendarTile({ state, now, open, small }: { state: HubState; now
         <span aria-hidden="true">{'\u203a'}</span>
       </button>
       <div className="agenda">{events.length ? events : <p className="note">{t('Nothing planned.')}</p>}</div>
-      <button className="more" onClick={open}>{t('More')}</button>
+      {selected && <Details item={selected} state={state} now={now} onClose={() => setSelected(undefined)} />}
     </article>
   );
 }
 
-export function AgendaScreen({ state, now, onBack }: { state: HubState; now: Date; onBack: () => void }) {
+type ScreenProps = { state: HubState; now: Date; onBack: () => void; openWaste: () => void };
+
+export function AgendaScreen({ state, now, onBack, openWaste }: ScreenProps) {
+  const [selected, setSelected] = useState<AgendaItem>();
   const days = new Map<string, AgendaItem[]>();
   for (const item of itemsOf(state, now)) {
     const shown = item.start < now ? now : item.start;
@@ -89,11 +162,17 @@ export function AgendaScreen({ state, now, onBack }: { state: HubState; now: Dat
               {dayName(date, now)} <span className="note">{shortDate(date)}</span>
             </h2>
             {items.map((item) => (
-              <Event key={item.id} item={item} when={item.location ? `${time(item)} \u00b7 ${item.location}` : time(item)} />
+              <Event
+                key={item.id}
+                item={item}
+                when={item.location ? `${time(item)} \u00b7 ${item.location}` : time(item)}
+                onOpen={() => (item.calendarId ? setSelected(item) : openWaste())}
+              />
             ))}
           </section>
         );
       })}
+      {selected && <Details item={selected} state={state} now={now} onClose={() => setSelected(undefined)} />}
     </main>
   );
 }

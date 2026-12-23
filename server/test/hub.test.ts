@@ -79,6 +79,14 @@ describe('command service', () => {
     assert.deepEqual(hub.state().rooms.filter((r) => r.small).map((r) => r.id), ['hall']);
   });
 
+  it('gives a speaker its own tile when asked, even with a room of the same name', async () => {
+    const { hub } = makeHub();
+    await setupRoutes(hub)['speakers/assign']!({ speakerId: 'spk-kitchen', roomId: 'own' });
+    const rooms = hub.state().rooms;
+    assert.deepEqual(rooms.find((r) => r.id === 'kitchen')!.speakerIds, []);
+    assert.deepEqual(rooms.find((r) => r.id === 'room-spk-kitchen')!.speakerIds, ['spk-kitchen']);
+  });
+
   it('keeps room assignments and extra rooms after a restart', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'hub-'));
     after(() => rmSync(dir, { recursive: true, force: true }));

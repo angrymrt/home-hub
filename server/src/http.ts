@@ -56,6 +56,10 @@ export function createHttpServer({ hub, setup, webDir, devOrigins }: HttpOptions
       if (req.method === 'GET' && pathname === '/api/health') return send(res, 200, { ok: true });
       if (req.method === 'GET' && pathname === '/api/state') return send(res, 200, hub.state());
       if (req.method === 'GET' && pathname === '/api/events') return stream(req, res, hub);
+      if (req.method === 'GET' && pathname.startsWith('/api/calendar/event/')) {
+        const details = hub.calendar.details(decodeURIComponent(pathname.slice('/api/calendar/event/'.length)));
+        return details ? send(res, 200, details) : send(res, 404, { error: 'Not found' });
+      }
       if (req.method === 'GET' && pathname.startsWith('/api/radar')) {
         // Nothing is requested from outside until a real town is chosen.
         const weather = hub.weather.snapshot();

@@ -149,6 +149,8 @@ export function dayLabel(date: string, now: Date, locale = 'en-GB'): string | un
 
 export interface AgendaItem {
   id: string;
+  /** Absent for waste collection days. */
+  calendarId?: string;
   title: string;
   colour: string;
   location?: string;
@@ -169,6 +171,7 @@ export function agendaOf(
   const colours = new Map(calendar?.sources.map((s) => [s.id, s.colour]));
   const events = (calendar?.events ?? []).map((e) => ({
     id: e.id,
+    calendarId: e.calendarId,
     title: e.title,
     location: e.location,
     allDay: e.allDay,

@@ -126,7 +126,8 @@ export class Hub {
     for (const speaker of speakers) {
       const assigned = rooms.find((r) => r.id === speakerRooms[speaker.id]);
       const sameName = rooms.find((r) => r.name.toLowerCase() === speaker.name.toLowerCase());
-      const room = assigned ?? sameName;
+      // "own" keeps a speaker out of the rooms, even one with the same name.
+      const room = speakerRooms[speaker.id] === 'own' ? undefined : (assigned ?? sameName);
       if (room) room.speakerIds.push(speaker.id);
       // A speaker that fits no room gets its own tile, so it can never silently disappear.
       else rooms.push({ id: `room-${speaker.id}`, name: speaker.name, speakerIds: [speaker.id] });

@@ -50,7 +50,7 @@ The key is stored in the data folder of the account that paired. The installed p
 
 1. Start with `npm start` (or use the installed panel). The speakers must be set up in the MusicCast app first.
 2. Hold the **cog**, tap **Search for speakers**, then **Add** for each one. If a speaker is not found, type its IP address and tap **Check**.
-3. A speaker joins the room with the same name automatically; otherwise choose its room under **Rooms**.
+3. A speaker joins the room with the same name automatically. Under **Rooms** you can choose another room, or **Own tile** to keep it out of the Hue tiles.
 
 The music card on a room tile turns the speaker on or off, has a volume bar with mute while it is on, and shows the song or station the speaker reports, Spotify Connect included, with the cover art when the speaker has it.
 
@@ -64,7 +64,7 @@ Speakers report changes over UDP (port 41100). If Windows Firewall asks about No
 
 In setup, under **Calendar**, add one or more calendars with a name, a colour and their private iCal address. For Google Calendar, on a computer: Settings, pick the calendar, **Integrate calendar**, copy the **Secret address in iCal format** ([help](https://support.google.com/calendar/answer/37648)). Anyone with that address can read the calendar, so it is kept in `data/secrets.json`; you can reset it in Google at any time. Public calendars work too, with their public iCal address; Dutch holidays are at `https://calendar.google.com/calendar/ical/nl.dutch%23holiday%40group.v.calendar.google.com/public/basic.ics`. The panel only reads, and checks every 10 minutes.
 
-The dashboard gets a calendar tile with the next events and your waste collection days. **More** shows the coming weeks. Order, size and visibility are set under **Rooms**.
+The dashboard gets a calendar tile with the next events and your waste collection days. Tap the tile title for the coming weeks. Order, size and visibility are set under **Rooms**.
 
 ## Waste collection (Almere)
 

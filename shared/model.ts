@@ -152,6 +152,13 @@ export interface CalendarEvent {
   allDay: boolean;
 }
 
+/** The rest of an event, fetched only when someone opens it. */
+export interface EventDetails {
+  description?: string;
+  organizer?: string;
+  attendees: string[];
+}
+
 export interface Calendar {
   sources: CalendarSource[];
   events: CalendarEvent[];

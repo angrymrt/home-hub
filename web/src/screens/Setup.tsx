@@ -183,12 +183,13 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
             <label className="row" key={speaker.id}>
               {t('{name} speaker is in', { name: speaker.name })}
               <select
-                value={state.rooms.find((r) => r.speakerIds.includes(speaker.id))?.id ?? ''}
+                value={state.rooms.find((r) => r.speakerIds.includes(speaker.id) && !r.id.startsWith('room-'))?.id ?? 'own'}
                 onChange={(e) =>
                   run(async () => void (await call('speakers/assign', { speakerId: speaker.id, roomId: e.target.value })))
                 }
               >
-                {state.rooms.filter((r) => !r.calendar).map((room) => (
+                <option value="own">{t('Own tile')}</option>
+                {state.rooms.filter((r) => !r.calendar && !r.id.startsWith('room-')).map((room) => (
                   <option key={room.id} value={room.id}>{room.name}</option>
                 ))}
               </select>

@@ -1,9 +1,9 @@
 // Calendars read from their private iCal address (Google: "Secret address in iCal format",
 // https://support.google.com/calendar/answer/37648). Read-only; the address is a secret.
 import { isIP } from 'node:net';
-import type { Calendar, CalendarEvent, CalendarSource } from '../../../../shared/model.ts';
+import type { Calendar, CalendarEvent, CalendarSource, EventDetails } from '../../../../shared/model.ts';
 import { log } from '../../core/log.ts';
-import { eventsBetween } from './ics.ts';
+import { eventsBetween, type StoredEvent } from './ics.ts';
 
 export interface Feed {
   id: string;
@@ -76,7 +76,7 @@ export class CalendarService {
   #feeds: () => Feed[];
   #fetch: typeof fetch;
   #listeners: (() => void)[] = [];
-  #events = new Map<string, CalendarEvent[]>();
+  #events = new Map<string, StoredEvent[]>();
   #offline = new Set<string>();
   #timer: NodeJS.Timeout | undefined;
 
@@ -96,12 +96,25 @@ export class CalendarService {
     const events = feeds
       .flatMap((f) => this.#events.get(f.id) ?? [])
       .sort((a, b) => a.start.localeCompare(b.start))
-      .slice(0, 150);
+      .slice(0, 150)
+      // The details stay here: the state is sent often, and they can be long.
+      .map(({ details, ...event }) => event);
     return { sources, events, mock: false };
   }
 
+  details(eventId: string): EventDetails | undefined {
+    if (!this.#feeds().length) {
+      return this.demo ? { description: 'Demo event. Bring your own towel.', organizer: 'Alex', attendees: ['Alex', 'Sam'] } : undefined;
+    }
+    for (const feed of this.#feeds()) {
+      const found = this.#events.get(feed.id)?.find((e) => e.id === eventId);
+      if (found) return found.details;
+    }
+    return undefined;
+  }
+
   /** Downloads and reads one feed; throws when the address is not a calendar. */
-  async read(feed: Feed): Promise<CalendarEvent[]> {
+  async read(feed: Feed): Promise<StoredEvent[]> {
     // No redirects: they could lead to an address inside the house.
     const response = await this.#fetch(feed.url, { redirect: 'error', signal: AbortSignal.timeout(20_000) });
     if (response.status === 401 || response.status === 403) {

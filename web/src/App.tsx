@@ -11,7 +11,7 @@ import { useHub } from './useHub.ts';
 
 const IDLE_AFTER_MS = 120_000;
 
-export type Screen = { name: 'home' } | { name: 'setup' } | { name: 'weather' } | { name: 'waste' } | { name: 'calendar' } | { name: 'room'; roomId: string };
+export type Screen = { name: 'home' } | { name: 'setup' } | { name: 'weather' } | { name: 'waste'; from?: 'calendar' } | { name: 'calendar' } | { name: 'room'; roomId: string };
 
 export function App() {
   const hub = useHub();
@@ -53,9 +53,14 @@ export function App() {
       ) : screen.name === 'weather' && state.weather ? (
         <Forecast weather={state.weather} onBack={() => setScreen({ name: 'home' })} />
       ) : screen.name === 'waste' && state.waste ? (
-        <WasteScreen waste={state.waste} now={now} onBack={() => setScreen({ name: 'home' })} />
+        <WasteScreen waste={state.waste} now={now} onBack={() => setScreen(screen.from === 'calendar' ? { name: 'calendar' } : { name: 'home' })} />
       ) : screen.name === 'calendar' ? (
-        <AgendaScreen state={state} now={now} onBack={() => setScreen({ name: 'home' })} />
+        <AgendaScreen
+          state={state}
+          now={now}
+          onBack={() => setScreen({ name: 'home' })}
+          openWaste={() => setScreen({ name: 'waste', from: 'calendar' })}
+        />
       ) : room ? (
         <RoomScreen hub={hub} state={state} room={room} onBack={() => setScreen({ name: 'home' })} />
       ) : (
