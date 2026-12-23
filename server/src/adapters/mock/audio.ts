@@ -15,7 +15,9 @@ const speaker = (id: string, name: string, power: boolean, volume: number): Spea
   online: true,
   power,
   volume,
+  muted: false,
   input: 'spotify',
+  art: `/api/art/${id}:demo`,
   nowPlaying: { title: 'Morning Light', artist: 'The Demo Band' },
   inputs,
   stations: [
@@ -49,7 +51,7 @@ export class MockAudio extends MockBase implements AudioAdapter {
     return found;
   }
 
-  async setSpeaker(id: string, patch: { power?: boolean; volume?: number; input?: string; station?: number }): Promise<void> {
+  async setSpeaker(id: string, patch: { power?: boolean; volume?: number; mute?: boolean; input?: string; station?: number }): Promise<void> {
     const target = this.#require(id);
     if (patch.input !== undefined && !target.inputs.some((i) => i.id === patch.input)) {
       throw new Error('Unknown input');
@@ -57,10 +59,15 @@ export class MockAudio extends MockBase implements AudioAdapter {
     const station = target.stations.find((p) => p.num === patch.station);
     if (patch.station !== undefined && !station) throw new Error('Unknown station');
     await this.roundTrip();
-    const { station: _, ...rest } = patch;
+    const { station: _, mute, ...rest } = patch;
     Object.assign(target, rest);
+    if (mute !== undefined) target.muted = mute;
+    else if (patch.volume !== undefined) target.muted = false;
     if (patch.input !== undefined) delete target.station;
-    if (patch.input !== undefined || station) delete target.nowPlaying;
+    if (patch.input !== undefined || station) {
+      delete target.nowPlaying;
+      delete target.art;
+    }
     if (station) Object.assign(target, { input: 'net_radio', station: station.name });
     if (patch.power === false || patch.input !== undefined || station) delete target.linkedTo;
     if (patch.power === false) this.#unlinkFollowers(id);
@@ -82,6 +89,12 @@ export class MockAudio extends MockBase implements AudioAdapter {
     }
     for (const member of members) Object.assign(member, { power: true, linkedTo: masterId });
     this.emit();
+  }
+
+  async artwork() {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#d9577a"/>
+      <circle cx="62" cy="38" r="26" fill="#f6c453"/><path d="M0 100V70L35 45l30 30 15-10 20 15v20z" fill="#2c3e73"/></svg>`;
+    return { type: 'image/svg+xml', body: Buffer.from(svg) };
   }
 
   async probe(address: string) {

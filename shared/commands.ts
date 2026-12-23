@@ -3,7 +3,7 @@ import type { HubState, LightGroup, Speaker } from './model.ts';
 export type Command =
   | { type: 'lights.set'; lightGroupId: string; on?: boolean; brightness?: number }
   | { type: 'scene.activate'; lightGroupId: string; sceneId: string }
-  | { type: 'speaker.set'; speakerId: string; power?: boolean; volume?: number; input?: string; station?: number }
+  | { type: 'speaker.set'; speakerId: string; power?: boolean; volume?: number; mute?: boolean; input?: string; station?: number }
   | { type: 'speaker.group'; masterId: string; memberIds: string[] }
   | { type: 'all.off' };
 
@@ -54,6 +54,7 @@ export function applyCommand(state: HubState, c: Command): HubState {
           ...s,
           power: c.power ?? s.power,
           volume: c.volume ?? s.volume,
+          muted: c.mute ?? (c.volume !== undefined ? false : s.muted),
           input: c.station !== undefined ? 'net_radio' : (c.input ?? s.input),
           station:
             c.station !== undefined
@@ -62,6 +63,7 @@ export function applyCommand(state: HubState, c: Command): HubState {
                 ? undefined
                 : s.station,
           nowPlaying: c.input !== undefined || c.station !== undefined ? undefined : s.nowPlaying,
+          art: c.input !== undefined || c.station !== undefined ? undefined : s.art,
           linkedTo: c.power === false || c.input !== undefined || c.station !== undefined ? undefined : s.linkedTo,
         };
       });

@@ -7,8 +7,9 @@
   --track: #0d1016;
   --on: #e0a82e;
   --on-text: #241a00;
-  --music: #2f7de1;
-  --music-card: #142234;
+  /* Close to Yamaha's violet; Yamaha publishes no colour code. */
+  --music: #8b5cd6;
+  --music-card: #16121f;
   --danger: #c62f2f;
   color-scheme: dark;
   font-family: 'Segoe UI', system-ui, sans-serif;
@@ -88,15 +89,25 @@ header { display: flex; align-items: center; gap: 20px; }
 .zones { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
 .zones button { min-height: 48px; padding: 0 8px; font-size: 0.85rem; line-height: 1.1; }
 
-.music { flex: 1 0 auto; display: flex; flex-direction: column; background: var(--music-card); border: 2px solid var(--music); border-radius: 26px; }
-.music.on { background: var(--music); color: #fff; }
+.music { flex: 1 0 auto; display: flex; flex-direction: column; background: var(--music-card); border: 2px solid #3a2d55; border-radius: 26px; }
+.music.on { background: linear-gradient(160deg, #4b2a80, #1b1230 70%); border-color: var(--music); color: #fff; }
+.brand { font-size: 0.75rem; letter-spacing: 0.18em; }
+.brand strong { letter-spacing: 0.02em; font-size: 0.95rem; }
 .music-power { flex: 1; min-height: 76px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; padding: 6px 14px; text-align: left; background: transparent; }
 .music-power > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .music-power > span { font-size: 0.85rem; opacity: 0.8; }
 .music-power b { flex: none; font-size: 1.15rem; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.music-volume { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 8px; }
-.music-volume button { flex: 1; min-width: 48px; min-height: 48px; padding: 0; font-size: 1.6rem; background: rgb(255 255 255 / 0.2); }
-.music-volume span { min-width: 2ch; text-align: center; font-weight: 600; }
+.music > .volume-bar { margin: 0 8px 8px; }
+
+.volume-bar { flex: none; display: flex; align-items: stretch; height: 56px; border-radius: 28px; overflow: hidden; background: rgb(255 255 255 / 0.14); }
+.volume-bar > button { flex: none; width: 60px; min-height: 0; border-radius: 0; padding: 0; display: grid; place-items: center; background: #f1ebfb; color: #35195e; }
+.volume-bar > button:active:not(:disabled) { transform: none; filter: brightness(0.85); }
+.volume-track { flex: 1; position: relative; display: flex; align-items: center; justify-content: flex-end; padding-right: 18px; font-weight: 600; touch-action: none; cursor: pointer; }
+.volume-track[aria-disabled='true'] { opacity: 0.45; }
+.volume-fill { position: absolute; inset: 0 auto 0 0; background: var(--music); border-radius: 0 28px 28px 0; }
+.volume-track span { position: relative; }
+.volume-bar.muted > button { background: var(--danger); color: #fff; }
+.volume-bar.muted .volume-fill { opacity: 0.3; }
 
 .card.speaker { background: var(--music-card); border-color: var(--music); }
 .card.speaker.failed { border-color: var(--danger); }
@@ -135,3 +146,8 @@ input[type='range'] { width: 100%; height: 56px; accent-color: var(--on); touch-
   25% { translate: -8px 0; }
   75% { translate: 8px 0; }
 }
+
+/* Album art behind the song title, darkened so the text stays readable. */
+.music.on.has-art { background: linear-gradient(rgb(10 6 18 / 0.45), rgb(10 6 18 / 0.85)), var(--art) center / cover; }
+.music.has-art .music-power { justify-content: flex-end; text-shadow: 0 1px 4px #000; }
+.now-playing.has-art { min-height: 220px; display: flex; flex-direction: column; justify-content: flex-end; padding: 14px; border-radius: 18px; color: #fff; text-shadow: 0 1px 4px #000; background: linear-gradient(transparent 30%, rgb(10 6 18 / 0.85)), var(--art) center / cover; }

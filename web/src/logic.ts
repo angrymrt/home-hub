@@ -101,3 +101,8 @@ export function moveTile(all: string[], tiles: string[], id: string, step: -1 | 
   if (!tiles.includes(id) || other === undefined) return all;
   return all.map((current) => (current === id ? other : current === other ? id : current));
 }
+
+/** Volume for a touch at position x on a horizontal bar: left is silent, right is the loudest allowed. */
+export function volumeAt(x: number, left: number, width: number, max: number): number {
+  return Math.min(max, Math.max(0, Math.round(((x - left) / width) * max)));
+}

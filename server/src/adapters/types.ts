@@ -21,9 +21,16 @@ export interface LightsAdapter extends Adapter {
   pair(deviceId: string): Promise<{ paired: boolean; message: string }>;
 }
 
+export interface Artwork {
+  type: string;
+  body: Uint8Array;
+}
+
 export interface AudioAdapter extends Adapter {
+  /** The cover image behind a speaker's `art` path. */
+  artwork(speakerId: string): Promise<Artwork | undefined>;
   speakers(): Speaker[];
-  setSpeaker(id: string, patch: { power?: boolean; volume?: number; input?: string; station?: number }): Promise<void>;
+  setSpeaker(id: string, patch: { power?: boolean; volume?: number; mute?: boolean; input?: string; station?: number }): Promise<void>;
   /** An empty member list dissolves the group. */
   setGroup(masterId: string, memberIds: string[]): Promise<void>;
   probe(address: string): Promise<FoundDevice>;

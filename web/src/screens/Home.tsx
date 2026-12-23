@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { HubState, Room, Speaker } from '../../../shared/model.ts';
 import type { Screen } from '../App.tsx';
 import { dashboardOf, gridFor } from '../logic.ts';
 import type { Hub } from '../useHub.ts';
 import { Dimmer } from './Dimmer.tsx';
+import { VolumeBar } from './VolumeBar.tsx';
 import { clock, date } from './format.ts';
 import { WeatherWidget } from './WeatherWidget.tsx';
 
@@ -176,32 +177,25 @@ function MusicButton({ hub, state, speaker, named }: { hub: Hub; state: HubState
         : (source.nowPlaying?.title ?? source.station ?? input);
   const detail = !on ? 'Tap to play' : master ? `With ${master.name}` : source.nowPlaying?.artist || input;
 
-  const volume = (step: number) =>
-    hub.send({
-      type: 'speaker.set',
-      speakerId: speaker.id,
-      volume: Math.min(state.settings.maxVolume, Math.max(0, speaker.volume + step)),
-    });
-
   return (
-    <div className={on ? 'music on' : 'music'}>
+    <div
+      className={['music', on && 'on', on && source.art && 'has-art'].filter(Boolean).join(' ')}
+      style={on && source.art ? ({ '--art': `url("${source.art}")` } as CSSProperties) : undefined}
+    >
       <button
         className="music-power"
         disabled={!speaker.online}
         aria-pressed={on}
         onClick={() => hub.send({ type: 'speaker.set', speakerId: speaker.id, power: !speaker.power })}
       >
-        <span>🔊 {named ? speaker.name : 'Music'}</span>
+        <span className="brand">
+          YAMAHA <strong>MusicCast</strong>
+          {named && ` · ${speaker.name}`}
+        </span>
         <b>{title}</b>
         <span>{detail}</span>
       </button>
-      {on && (
-        <div className="music-volume">
-          <button onClick={() => volume(-3)} aria-label={`Quieter ${speaker.name}`}>−</button>
-          <span aria-label="Volume">{speaker.volume}</span>
-          <button onClick={() => volume(3)} aria-label={`Louder ${speaker.name}`}>+</button>
-        </div>
-      )}
+      {on && <VolumeBar hub={hub} speaker={speaker} max={state.settings.maxVolume} />}
     </div>
   );
 }

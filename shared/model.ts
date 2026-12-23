@@ -35,12 +35,15 @@ export interface Speaker {
   online: boolean;
   power: boolean;
   volume: number; // 0-100, percentage of the device's own range
+  muted: boolean;
   input: string;
   inputs: SpeakerInput[];
   /** Radio stations saved as presets on the device. */
   stations: Station[];
   /** Name of the radio station that is on. */
   station?: string;
+  /** Cover of what is on, as a path on the panel's own backend. */
+  art?: string;
   /** The song that is on, as far as the speaker knows it. */
   nowPlaying?: { title: string; artist: string };
   /** Set when this speaker plays along with another one. */

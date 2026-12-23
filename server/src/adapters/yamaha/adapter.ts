@@ -1,10 +1,10 @@
 // Yamaha MusicCast through the Extended Control API (Basic and Advanced specifications).
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { createSocket, type Socket } from 'node:dgram';
 import type { FoundDevice, IntegrationStatus, Speaker, SpeakerInput, Station } from '../../../../shared/model.ts';
 import type { ConfigStore } from '../../core/config.ts';
 import { log } from '../../core/log.ts';
-import type { AudioAdapter } from '../types.ts';
+import type { Artwork, AudioAdapter } from '../types.ts';
 import { Refused, YamahaClient } from './client.ts';
 import { findSpeakers } from './discovery.ts';
 
@@ -24,6 +24,7 @@ interface Zone {
   inputs: string[];
   power: boolean;
   volume: number; // the device's own scale
+  muted: boolean;
   input: string;
 }
 
@@ -42,6 +43,8 @@ interface Playing {
   artist: string;
   track: string;
   running: boolean;
+  /** Cover image on the device itself. */
+  artPath: string;
 }
 
 interface Device {
@@ -67,6 +70,14 @@ const inputNames: Record<string, string> = {
 };
 const inputName = (id: string): string => inputNames[id] ?? id.replace(/_/g, ' ').replace(/^(hdmi|av|line|audio)/, (p) => p.toUpperCase());
 const hidden = new Set(['mc_link', 'main_sync', 'none']);
+
+/** Judged by content; Yamaha also has an encrypted format that a browser cannot show. */
+function imageType(body: Uint8Array): string | undefined {
+  if (body[0] === 0xff && body[1] === 0xd8) return 'image/jpeg';
+  if (body[0] === 0x89 && body[1] === 0x50) return 'image/png';
+  if (body[0] === 0x42 && body[1] === 0x4d) return 'image/bmp';
+  return undefined;
+}
 
 const privateAddress = /^(10|127|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))\./;
 
@@ -206,7 +217,7 @@ export class YamahaAudio implements AudioAdapter {
       if (!device.zones.length || !device.online) await this.#load(device);
       for (const zone of device.zones) {
         const status = await device.client.get(`${zone.id}/getStatus`);
-        Object.assign(zone, { power: status.power === 'on', volume: status.volume ?? zone.min, input: status.input });
+        Object.assign(zone, { power: status.power === 'on', volume: status.volume ?? zone.min, muted: Boolean(status.mute), input: status.input });
       }
       const info = await device.client.get('dist/getDistributionInfo').catch((error) => {
         if (error instanceof Refused) return undefined;
@@ -254,6 +265,7 @@ export class YamahaAudio implements AudioAdapter {
             artist: String(info.artist ?? ''),
             track: String(info.track ?? ''),
             running: info.playback === 'play',
+            artPath: String(info.albumart_url ?? ''),
           }
         : undefined;
   }
@@ -277,6 +289,7 @@ export class YamahaAudio implements AudioAdapter {
         inputs: (z.input_list ?? []).filter((i: string) => !hidden.has(i)),
         power: false,
         volume: range.min,
+        muted: false,
         input: '',
       };
     });
@@ -295,7 +308,7 @@ export class YamahaAudio implements AudioAdapter {
     return [...this.#devices.values()].flatMap((device): Speaker[] => {
       // Never reached since startup: show one offline speaker under its saved name.
       if (!device.zones.length) {
-        return [{ id: `${device.id}:main`, name: device.name, online: false, power: false, volume: 0, input: '', inputs: [], stations: [] }];
+        return [{ id: `${device.id}:main`, name: device.name, online: false, power: false, volume: 0, muted: false, input: '', inputs: [], stations: [] }];
       }
       return device.zones.map((zone) => {
         const master =
@@ -311,11 +324,16 @@ export class YamahaAudio implements AudioAdapter {
           online: device.online,
           power: zone.power,
           volume: Math.round(((zone.volume - zone.min) / (zone.max - zone.min || 1)) * 100),
+          muted: zone.muted,
           input: zone.input,
           inputs,
           stations: zone.inputs.includes('net_radio') ? device.stations : [],
           // For Net Radio the "artist" field holds the station name.
           station: playing?.input === 'net_radio' ? playing.artist || undefined : undefined,
+          // The version in the path changes with the cover, so the browser can cache it.
+          art: playing?.artPath
+            ? `/api/art/${device.id}:${zone.id}?v=${createHash('sha1').update(playing.artPath).digest('hex').slice(0, 10)}`
+            : undefined,
           nowPlaying: playing?.track ? { title: playing.track, artist: playing.artist } : undefined,
           linkedTo: master && `${master.id}:${master.group.serverZone}`,
           grouping: device.group.building || undefined,
@@ -340,7 +358,7 @@ export class YamahaAudio implements AudioAdapter {
     return result;
   }
 
-  async setSpeaker(id: string, patch: { power?: boolean; volume?: number; input?: string; station?: number }): Promise<void> {
+  async setSpeaker(id: string, patch: { power?: boolean; volume?: number; mute?: boolean; input?: string; station?: number }): Promise<void> {
     const { device, zone } = this.#target(id);
     if (patch.input !== undefined && !zone.inputs.includes(patch.input)) throw new Error('Unknown input');
     // Per the specification, a device leaving on its own must also be taken out of its group.
@@ -365,12 +383,18 @@ export class YamahaAudio implements AudioAdapter {
     if (station) {
       await device.client.get(`netusb/recallPreset?zone=${zone.id}&num=${station.num}`);
       zone.input = 'net_radio';
-      device.playing = { input: 'net_radio', artist: station.name, track: '', running: true };
+      device.playing = { input: 'net_radio', artist: station.name, track: '', running: true, artPath: '' };
     }
     if (patch.volume !== undefined) {
       const raw = zone.min + Math.round(((patch.volume / 100) * (zone.max - zone.min)) / zone.step) * zone.step;
       await device.client.get(`${zone.id}/setVolume?volume=${raw}`);
       zone.volume = raw;
+    }
+    // As on a phone: choosing a volume also unmutes.
+    const mute = patch.mute ?? (patch.volume !== undefined && zone.muted ? false : undefined);
+    if (mute !== undefined) {
+      await device.client.get(`${zone.id}/setMute?enable=${mute}`);
+      zone.muted = mute;
     }
     this.#emit();
   }
@@ -455,6 +479,20 @@ export class YamahaAudio implements AudioAdapter {
       await Promise.all([master, ...wanted.keys()].map((d) => this.#refresh(d)));
       void this.#poll(); // looks again soon while the group is still forming
     });
+  }
+
+  async artwork(speakerId: string): Promise<Artwork | undefined> {
+    const device = this.#devices.get(speakerId.split(':')[0]!);
+    if (!device?.playing?.artPath) return undefined;
+    const base = `http://${device.address}:${this.#options.port}`;
+    const url = URL.parse(device.playing.artPath, base);
+    // Only ever fetch from the speaker itself, whatever it reports.
+    if (!url || url.origin !== new URL(base).origin) return undefined;
+    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(3000) });
+    if (!response.ok || Number(response.headers.get('content-length')) > 5_000_000) return undefined;
+    const body = new Uint8Array(await response.arrayBuffer());
+    const type = imageType(body);
+    return type && body.length <= 5_000_000 ? { type, body } : undefined;
   }
 
   /** Reads who is at an address, without changing anything. */

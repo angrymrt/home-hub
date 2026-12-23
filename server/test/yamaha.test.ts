@@ -9,12 +9,13 @@ import { ConfigStore } from '../src/core/config.ts';
 
 /** A stand-in MusicCast device on its own loopback address. */
 async function fakeSpeaker(address: string, port: number, id: string, name: string, log: string[]) {
-  const device = { power: 'standby', volume: 20, input: 'net_radio', group: '', role: 'none', clients: [] as string[] };
+  const device = { artUrl: '/art/cover.jpg', power: 'standby', mute: false, volume: 20, input: 'net_radio', group: '', role: 'none', clients: [] as string[] };
   let eventPort = 0;
   const server: Server = createServer(async (req, res) => {
     let text = '';
     for await (const chunk of req) text += chunk;
     if (req.headers['x-appport']) eventPort = Number(req.headers['x-appport']);
+    if (req.url!.startsWith('/art/')) return res.end(Buffer.from([0xff, 0xd8, 0xff, 0xe0]));
     const url = new URL(req.url!.replace('/YamahaExtendedControl/v1/', '/'), 'http://x');
     const body = text ? JSON.parse(text) : undefined;
     const query = url.searchParams;
@@ -29,14 +30,15 @@ async function fakeSpeaker(address: string, port: number, id: string, name: stri
           distribution: { server_zone_list: ['main'] },
         };
         break;
-      case '/main/getStatus': answer = { power: device.power, volume: device.volume, input: device.input }; break;
+      case '/main/getStatus': answer = { power: device.power, volume: device.volume, mute: device.mute, input: device.input }; break;
+      case '/main/setMute': device.mute = query.get('enable') === 'true'; break;
       case '/main/setPower': device.power = query.get('power')!; break;
       case '/main/setVolume': device.volume = Number(query.get('volume')); break;
       case '/main/setInput': device.input = query.get('input')!; break;
       case '/netusb/getPresetInfo':
         answer = { preset_info: [{ input: 'net_radio', text: 'Jazz FM' }, { input: 'unknown', text: '' }, { input: 'net_radio', text: 'News' }] };
         break;
-      case '/netusb/getPlayInfo': answer = { input: device.input, playback: 'play', artist: device.input === 'spotify' ? 'Some Band' : 'Jazz FM', track: 'A Song' }; break;
+      case '/netusb/getPlayInfo': answer = { input: device.input, playback: 'play', artist: device.input === 'spotify' ? 'Some Band' : 'Jazz FM', track: 'A Song', albumart_url: device.artUrl }; break;
       case '/netusb/recallPreset': device.input = 'net_radio'; log.push(`${name} netusb/recallPreset${url.search}`); break;
       case '/dist/getDistributionInfo':
         answer = { group_id: device.group, role: device.role, server_zone: 'main', client_list: device.clients.map((ip_address) => ({ ip_address })) };
@@ -128,6 +130,28 @@ describe('yamaha', () => {
     living.event({ main: { status_updated: true } });
     await until(() => speaker('AAA').nowPlaying !== undefined);
     assert.deepEqual(speaker('AAA').nowPlaying, { title: 'A Song', artist: 'Some Band' });
+  });
+
+  it('mutes, and unmutes when a volume is chosen', async () => {
+    const { audio, living, speaker } = await setup();
+    await audio.setSpeaker('AAA:main', { mute: true });
+    assert.deepEqual([living.device.mute, speaker('AAA').muted], [true, true]);
+    await audio.setSpeaker('AAA:main', { volume: 50 });
+    assert.deepEqual([living.device.mute, speaker('AAA').muted], [false, false]);
+  });
+
+  it('passes on the cover, but only from the speaker itself', async () => {
+    const { audio, living, speaker } = await setup();
+    Object.assign(living.device, { power: 'on', input: 'spotify' });
+    living.event({ main: { status_updated: true } });
+    await until(() => speaker('AAA').art !== undefined);
+    assert.match(speaker('AAA').art!, /^\/api\/art\/AAA:main\?v=/);
+    assert.equal((await audio.artwork('AAA:main'))!.type, 'image/jpeg');
+    living.device.artUrl = 'http://example.com/cover.jpg';
+    const before = speaker('AAA').art;
+    living.event({ main: { status_updated: true } });
+    await until(() => speaker('AAA').art !== before);
+    assert.equal(await audio.artwork('AAA:main'), undefined);
   });
 
   it('follows changes made elsewhere, through UDP events', async () => {

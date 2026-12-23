@@ -55,6 +55,16 @@ export function createHttpServer({ hub, setup, webDir, devOrigins }: HttpOptions
       if (req.method === 'GET' && pathname === '/api/health') return send(res, 200, { ok: true });
       if (req.method === 'GET' && pathname === '/api/state') return send(res, 200, hub.state());
       if (req.method === 'GET' && pathname === '/api/events') return stream(req, res, hub);
+      if (req.method === 'GET' && pathname.startsWith('/api/art/')) {
+        const art = await hub.audio.artwork(decodeURIComponent(pathname.slice('/api/art/'.length))).catch(() => undefined);
+        if (!art) return send(res, 404, { error: 'No cover' });
+        res.writeHead(200, {
+          'content-type': art.type,
+          'cache-control': 'private, max-age=86400',
+          'x-content-type-options': 'nosniff',
+        });
+        return res.end(art.body);
+      }
       if (req.method === 'POST' && pathname === '/api/command') {
         const command = parseCommand(await readBody(req));
         return send(res, 200, await hub.execute(command));

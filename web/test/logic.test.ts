@@ -3,7 +3,7 @@ import { it } from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import type { Command, CommandResult } from '../../shared/commands.ts';
 import type { HubState } from '../../shared/model.ts';
-import { CommandQueue, dashboardOf, gridFor, levelAt, moveTile, viewOf } from '../src/logic.ts';
+import { CommandQueue, dashboardOf, gridFor, levelAt, moveTile, viewOf, volumeAt } from '../src/logic.ts';
 
 const state: HubState = {
   rev: 1,
@@ -85,4 +85,8 @@ it('always has a grid cell for every tile', () => {
     assert.ok(columns * rows >= n && columns * (rows - 1) < n);
   }
   assert.deepEqual(gridFor(4), { columns: 2, rows: 2 });
+});
+
+it('maps a touch on the volume bar to a level no louder than the limit', () => {
+  assert.deepEqual([50, 100, 200, 300, 400].map((x) => volumeAt(x, 100, 200, 60)), [0, 0, 30, 60, 60]);
 });
