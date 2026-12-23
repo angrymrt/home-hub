@@ -83,11 +83,13 @@ function Tile({ hub, state, room, zones, open }: { hub: Hub; state: HubState; ro
             <span>
               {!speaker.online
                 ? 'Offline'
+                : speaker.grouping
+                ? 'Grouping…'
                 : !speaker.power
                   ? 'Off'
                   : speaker.linkedTo
                     ? `With ${state.speakers[speaker.linkedTo]?.name ?? 'another room'}`
-                    : speaker.inputs.find((i) => i.id === speaker.input)?.name ?? speaker.input}
+                    : speaker.station ?? speaker.inputs.find((i) => i.id === speaker.input)?.name ?? speaker.input}
             </span>
           </button>
         ))}

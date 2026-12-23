@@ -2,7 +2,7 @@
 
 A touch panel for lights and audio, for a Surface Pro that is always on.
 
-**Status:** phase 2. Philips Hue is supported (tested against a fake bridge, not yet a real one). Yamaha MusicCast (phase 3) is not connected yet.
+**Status:** phase 3. Philips Hue works with a real bridge. Yamaha MusicCast is supported (tested against fake speakers, not yet real ones).
 
 ## Try it
 
@@ -45,6 +45,18 @@ Your Hue rooms appear as tiles, with their scenes. In setup, under **Rooms**, yo
 The bridge's certificate is remembered at pairing and every later connection must present the same one. If it changes (new bridge, or a firmware update that renews it), setup asks you to pair again. Optionally, put Signify's Hue root certificate (from the [Hue developer site](https://developers.meethue.com), account needed) in the data folder as `hue-ca.pem`; pairing then also checks the bridge against it.
 
 The key is stored in the data folder of the account that paired. The installed panel keeps its own in `C:\HomeHub\data`, so pair once more there.
+
+## Connect Yamaha MusicCast speakers
+
+1. Start with `npm start` (or use the installed panel). The speakers must be set up in the MusicCast app first.
+2. Hold **Hold for setup**, tap **Search for speakers**, then **Add** for each one. If a speaker is not found, type its IP address and tap **Check**.
+3. A speaker joins the room with the same name automatically; otherwise choose its room under **Rooms**.
+
+Radio stations saved as **presets** for Net Radio in the MusicCast app appear as buttons on the room screen.
+
+The panel controls power, volume, input and grouping ("Also play in"). The loudest volume it will set is under **Limits**. A new group can take a few minutes on some models.
+
+Speakers report changes over UDP (port 41100). If Windows Firewall asks about Node.js, allow it on private networks; without that the panel still updates every 30 seconds, and the search may find nothing. The install script adds the rule for the panel.
 
 ## Set up the panel (start on boot, full-screen Edge)
 

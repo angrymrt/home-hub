@@ -11,6 +11,7 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
   const [roomName, setRoomName] = useState('');
   const [town, setTown] = useState('');
   const [address, setAddress] = useState('');
+  const [speakerAddress, setSpeakerAddress] = useState('');
   const [places, setPlaces] = useState<{ name: string; region: string; latitude: number; longitude: number }[]>();
   const [settings, setSettings] = useState(state.settings);
 
@@ -88,12 +89,41 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
           <button disabled={busy} onClick={() => run(async () => setSpeakers(await call('audio/discover')))}>
             Search for speakers
           </button>
-          {speakers?.length === 0 && <p>No speakers found.</p>}
+          {speakers?.length === 0 && <p>No speakers found. Type an address below.</p>}
           {speakers?.map((found) => (
             <div className="row" key={found.id}>
-              <span>{found.name} ({found.address})</span>
+              <span className="name">{found.name} ({found.address})</span>
+              {!state.integrations.audio.mock &&
+                (found.added || Object.keys(state.speakers).some((id) => id.startsWith(`${found.id}:`)) ? (
+                  <span>Added</span>
+                ) : (
+                  <button disabled={busy} onClick={() => run(async () => void (await call('audio/add', { deviceId: found.id })))}>
+                    Add
+                  </button>
+                ))}
             </div>
           ))}
+          <form
+            className="row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void run(async () => setSpeakers([await call<FoundDevice>('audio/probe', { address: speakerAddress.trim() })]));
+            }}
+          >
+            <input value={speakerAddress} maxLength={15} inputMode="decimal" placeholder="Speaker IP address" onChange={(e) => setSpeakerAddress(e.target.value)} />
+            <button disabled={busy || !speakerAddress.trim()}>Check</button>
+          </form>
+          {!state.integrations.audio.mock &&
+            Object.values(state.speakers)
+              .filter((speaker) => speaker.id.endsWith(':main'))
+              .map((speaker) => (
+                <div className="row" key={speaker.id}>
+                  <span className="name">{speaker.name}{!speaker.online && ' (offline)'}</span>
+                  <button disabled={busy} onClick={() => run(async () => void (await call('audio/remove', { deviceId: speaker.id.split(':')[0] })))}>
+                    Remove
+                  </button>
+                </div>
+              ))}
         </section>
 
         <section className="card">

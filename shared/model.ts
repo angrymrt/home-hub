@@ -24,6 +24,11 @@ export interface SpeakerInput {
   name: string;
 }
 
+export interface Station {
+  num: number;
+  name: string;
+}
+
 export interface Speaker {
   id: string;
   name: string;
@@ -32,8 +37,14 @@ export interface Speaker {
   volume: number; // 0-100, percentage of the device's own range
   input: string;
   inputs: SpeakerInput[];
+  /** Radio stations saved as presets on the device. */
+  stations: Station[];
+  /** Name of the radio station that is on. */
+  station?: string;
   /** Set when this speaker plays along with another one. */
   linkedTo?: string;
+  /** A group is still being set up; some devices take minutes. */
+  grouping?: boolean;
 }
 
 export interface IntegrationStatus {
@@ -88,4 +99,5 @@ export interface FoundDevice {
   id: string;
   name: string;
   address: string;
+  added?: boolean;
 }

@@ -23,7 +23,11 @@ export interface LightsAdapter extends Adapter {
 
 export interface AudioAdapter extends Adapter {
   speakers(): Speaker[];
-  setSpeaker(id: string, patch: { power?: boolean; volume?: number; input?: string }): Promise<void>;
+  setSpeaker(id: string, patch: { power?: boolean; volume?: number; input?: string; station?: number }): Promise<void>;
   /** An empty member list dissolves the group. */
   setGroup(masterId: string, memberIds: string[]): Promise<void>;
+  probe(address: string): Promise<FoundDevice>;
+  /** Devices that discover() or probe() returned can be added, and removed by the same id. */
+  add(deviceId: string): Promise<void>;
+  remove(deviceId: string): Promise<void>;
 }

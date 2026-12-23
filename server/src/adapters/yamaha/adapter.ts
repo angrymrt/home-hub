@@ -1,0 +1,469 @@
+// Yamaha MusicCast through the Extended Control API (Basic and Advanced specifications).
+import { randomBytes } from 'node:crypto';
+import { createSocket, type Socket } from 'node:dgram';
+import type { FoundDevice, IntegrationStatus, Speaker, SpeakerInput, Station } from '../../../../shared/model.ts';
+import type { ConfigStore } from '../../core/config.ts';
+import { log } from '../../core/log.ts';
+import type { AudioAdapter } from '../types.ts';
+import { Refused, YamahaClient } from './client.ts';
+import { findSpeakers } from './discovery.ts';
+
+export interface YamahaOptions {
+  port?: number;
+  eventPort?: number;
+  find?: () => Promise<string[]>;
+  pollMs?: number;
+}
+
+interface Zone {
+  id: string;
+  isZoneB: boolean;
+  min: number;
+  max: number;
+  step: number;
+  inputs: string[];
+  power: boolean;
+  volume: number; // the device's own scale
+  input: string;
+}
+
+interface Group {
+  id: string;
+  role: 'server' | 'client' | 'none';
+  serverZone: string;
+  clients: string[]; // addresses
+  building: boolean;
+}
+
+const noGroup: Group = { id: '', role: 'none', serverZone: 'main', clients: [], building: false };
+
+interface Device {
+  id: string;
+  name: string;
+  address: string;
+  client: YamahaClient;
+  online: boolean;
+  failures: number;
+  zones: Zone[];
+  serverZones: string[];
+  group: Group;
+  stations: Station[];
+  /** What Net Radio is playing on this device. */
+  playing: string | undefined;
+}
+
+const inputNames: Record<string, string> = {
+  net_radio: 'Net Radio', spotify: 'Spotify', airplay: 'AirPlay', bluetooth: 'Bluetooth', server: 'Music server',
+  usb: 'USB', tuner: 'Radio', tv: 'TV', cd: 'CD', phono: 'Record player', optical: 'Optical', optical1: 'Optical 1',
+  optical2: 'Optical 2', coaxial: 'Coaxial', deezer: 'Deezer', tidal: 'Tidal', qobuz: 'Qobuz', analog: 'Analog',
+  aux: 'AUX', bd_dvd: 'Blu-ray', multi_ch: 'Multi channel', amazon_music: 'Amazon Music', radiko: 'Radiko',
+};
+const inputName = (id: string): string => inputNames[id] ?? id.replace(/_/g, ' ').replace(/^(hdmi|av|line|audio)/, (p) => p.toUpperCase());
+const hidden = new Set(['mc_link', 'main_sync', 'none']);
+
+const privateAddress = /^(10|127|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))\./;
+
+export class YamahaAudio implements AudioAdapter {
+  #config: ConfigStore;
+  #options: Required<YamahaOptions>;
+  #devices = new Map<string, Device>();
+  #found = new Map<string, string>(); // device id -> address
+  #listeners: (() => void)[] = [];
+  #socket: Socket | undefined;
+  #eventPort: number | undefined;
+  #timer: NodeJS.Timeout | undefined;
+  #pending = new Map<string, NodeJS.Timeout>();
+  #queue: Promise<unknown> = Promise.resolve();
+
+  constructor(config: ConfigStore, options: YamahaOptions = {}) {
+    this.#config = config;
+    this.#options = { port: 80, eventPort: 41100, find: findSpeakers, pollMs: 30_000, ...options };
+  }
+
+  onChange(listener: () => void): void {
+    this.#listeners.push(listener);
+  }
+
+  #emit(): void {
+    for (const listener of this.#listeners) listener();
+  }
+
+  status(): IntegrationStatus {
+    if (!this.#devices.size) return { online: false, mock: false, detail: 'No speakers added yet' };
+    const online = [...this.#devices.values()].some((d) => d.online);
+    return { online, mock: false, detail: online ? undefined : 'Cannot reach the speakers' };
+  }
+
+  #newDevice(id: string, address: string, name: string): Device {
+    const client = new YamahaClient(address, this.#options.port, () => this.#eventPort);
+    return { id, name, address, client, online: false, failures: 0, zones: [], serverZones: [], group: noGroup, stations: [], playing: undefined };
+  }
+
+  async start(): Promise<void> {
+    await this.#listen();
+    for (const saved of this.#config.current.speakers) {
+      this.#devices.set(saved.id, this.#newDevice(saved.id, saved.address, saved.name));
+    }
+    // In the background: an unreachable speaker must not delay startup.
+    void this.#poll();
+  }
+
+  async stop(): Promise<void> {
+    clearTimeout(this.#timer);
+    for (const timer of this.#pending.values()) clearTimeout(timer);
+    this.#socket?.close();
+    this.#socket = undefined;
+    this.#devices.clear();
+  }
+
+  /** Binds the preferred event port, or any free one. Without events, polling still works. */
+  async #listen(): Promise<void> {
+    for (const port of [this.#options.eventPort, 0]) {
+      const socket = createSocket('udp4');
+      const bound = await new Promise<boolean>((resolve) => {
+        socket.once('error', () => resolve(false));
+        socket.bind(port, () => resolve(true));
+      });
+      if (!bound) {
+        socket.close();
+        continue;
+      }
+      socket.on('error', (error) => log(`yamaha: ${error.message}`));
+      socket.on('message', (message, sender) => this.#event(message, sender.address));
+      this.#socket = socket;
+      this.#eventPort = socket.address().port;
+      return;
+    }
+  }
+
+  #event(message: Buffer, from: string): void {
+    const device = [...this.#devices.values()].find((d) => d.address === from);
+    if (!device) return;
+    let event: Record<string, unknown>;
+    try {
+      event = JSON.parse(message.toString());
+    } catch {
+      return;
+    }
+    // Playback progress arrives every second; only zone and grouping changes matter here.
+    const netusb = event.netusb as { play_info_updated?: boolean; preset_info_updated?: boolean } | undefined;
+    const radio = netusb?.play_info_updated || netusb?.preset_info_updated;
+    if (!radio && !['main', 'zone2', 'zone3', 'zone4', 'dist'].some((key) => key in event)) return;
+    if (this.#pending.has(device.id)) return;
+    this.#pending.set(
+      device.id,
+      setTimeout(async () => {
+        this.#pending.delete(device.id);
+        await this.#refresh(device);
+      }, 100),
+    );
+  }
+
+  async #poll(): Promise<void> {
+    clearTimeout(this.#timer);
+    await Promise.all([...this.#devices.values()].map((d) => this.#refresh(d)));
+    const all = [...this.#devices.values()];
+    if (all.some((d) => d.failures >= 3)) await this.#followAddresses();
+    // Look again sooner while something is offline or a group is forming.
+    const hurry = all.some((d) => d.group.building) ? 2000 : all.some((d) => !d.online) ? 10_000 : this.#options.pollMs;
+    clearTimeout(this.#timer);
+    this.#timer = setTimeout(() => void this.#poll(), Math.min(hurry, this.#options.pollMs));
+    this.#timer.unref();
+  }
+
+  /** The router may have handed out new addresses; the device id stays the same. */
+  async #followAddresses(): Promise<void> {
+    for (const address of await this.#options.find().catch(() => [])) {
+      const info = await new YamahaClient(address, this.#options.port).get('system/getDeviceInfo').catch(() => undefined);
+      const device = this.#devices.get(String(info?.device_id));
+      if (device && device.address !== address) {
+        device.address = address;
+        device.client = new YamahaClient(address, this.#options.port, () => this.#eventPort);
+        device.failures = 0;
+        this.#save();
+      }
+    }
+  }
+
+  async #refresh(device: Device): Promise<void> {
+    const snapshot = () => JSON.stringify([device.online, device.zones, device.group, device.stations, device.playing]);
+    const before = snapshot();
+    try {
+      if (!device.zones.length || !device.online) await this.#load(device);
+      for (const zone of device.zones) {
+        const status = await device.client.get(`${zone.id}/getStatus`);
+        Object.assign(zone, { power: status.power === 'on', volume: status.volume ?? zone.min, input: status.input });
+      }
+      const info = await device.client.get('dist/getDistributionInfo').catch((error) => {
+        if (error instanceof Refused) return undefined;
+        throw error;
+      });
+      device.group = info
+        ? {
+            id: String(info.group_id ?? ''),
+            role: info.role ?? 'none',
+            serverZone: info.server_zone ?? 'main',
+            clients: (info.client_list ?? []).map((c: { ip_address: string }) => c.ip_address),
+            building: info.status === 'building',
+          }
+        : noGroup;
+      if (device.zones.some((z) => z.inputs.includes('net_radio'))) await this.#readRadio(device);
+      device.online = true;
+      device.failures = 0;
+    } catch (error) {
+      if (device.online) log(`yamaha: lost ${device.name}: ${(error as Error).message}`);
+      device.online = false;
+      device.failures += 1;
+    }
+    if (snapshot() !== before) this.#emit();
+  }
+
+  /** The saved Net Radio presets, and the station that is on. */
+  async #readRadio(device: Device): Promise<void> {
+    // A model without presets says no; that is not a fault.
+    const optional = (path: string) =>
+      device.client.get(path).catch((error) => {
+        if (error instanceof Refused) return undefined;
+        throw error;
+      });
+    const presets = await optional('netusb/getPresetInfo');
+    device.stations = (presets?.preset_info ?? []).flatMap((p: { input?: string; text?: string }, index: number) =>
+      p.input === 'net_radio' && p.text ? [{ num: index + 1, name: p.text }] : [],
+    );
+    const playing = device.zones.some((z) => z.input === 'net_radio') ? await optional('netusb/getPlayInfo') : undefined;
+    // For Net Radio the "artist" field holds the station name.
+    device.playing = playing?.input === 'net_radio' ? String(playing.artist || '') || undefined : undefined;
+  }
+
+  /** Name, zones and their inputs and volume range. */
+  async #load(device: Device): Promise<void> {
+    const info = await device.client.get('system/getDeviceInfo');
+    if (String(info.device_id) !== device.id) throw new Error('A different device answers at this address');
+    const network = await device.client.get('system/getNetworkStatus');
+    const features = await device.client.get('system/getFeatures');
+    const name = String(network.network_name || info.model_name);
+    device.serverZones = features.distribution?.server_zone_list ?? ['main'];
+    device.zones = (features.zone ?? []).map((z: any): Zone => {
+      const range = (z.range_step ?? []).find((r: any) => r.id === 'volume') ?? { min: 0, max: 100, step: 1 };
+      return {
+        id: z.id,
+        isZoneB: Boolean(z.zone_b),
+        min: range.min,
+        max: range.max,
+        step: range.step || 1,
+        inputs: (z.input_list ?? []).filter((i: string) => !hidden.has(i)),
+        power: false,
+        volume: range.min,
+        input: '',
+      };
+    });
+    if (name !== device.name) {
+      device.name = name;
+      this.#save();
+    }
+  }
+
+  #save(): void {
+    this.#config.update({ speakers: [...this.#devices.values()].map(({ id, address, name }) => ({ id, address, name })) });
+  }
+
+  speakers(): Speaker[] {
+    const servers = [...this.#devices.values()].filter((d) => d.online && d.group.role === 'server');
+    return [...this.#devices.values()].flatMap((device): Speaker[] => {
+      // Never reached since startup: show one offline speaker under its saved name.
+      if (!device.zones.length) {
+        return [{ id: `${device.id}:main`, name: device.name, online: false, power: false, volume: 0, input: '', inputs: [], stations: [] }];
+      }
+      return device.zones.map((zone) => {
+        const master =
+          device.group.role === 'client' && zone.input === 'mc_link' && zone.power
+            ? servers.find((s) => s.group.id === device.group.id)
+            : undefined;
+        const suffix = zone.id === 'main' ? '' : zone.isZoneB ? ' (Zone B)' : ` (Zone ${zone.id.slice(4)})`;
+        const inputs: SpeakerInput[] = zone.inputs.map((id) => ({ id, name: inputName(id) }));
+        return {
+          id: `${device.id}:${zone.id}`,
+          name: device.name + suffix,
+          online: device.online,
+          power: zone.power,
+          volume: Math.round(((zone.volume - zone.min) / (zone.max - zone.min || 1)) * 100),
+          input: zone.input,
+          inputs,
+          stations: zone.inputs.includes('net_radio') ? device.stations : [],
+          station: zone.input === 'net_radio' ? device.playing : undefined,
+          linkedTo: master && `${master.id}:${master.group.serverZone}`,
+          grouping: device.group.building || undefined,
+        };
+      });
+    });
+  }
+
+  #target(speakerId: string): { device: Device; zone: Zone } {
+    const [deviceId, zoneId] = speakerId.split(':');
+    const device = this.#devices.get(deviceId!);
+    const zone = device?.zones.find((z) => z.id === zoneId);
+    if (!device || !zone) throw new Error('Unknown speaker');
+    if (!device.online) throw new Error(`${device.name} is offline`);
+    return { device, zone };
+  }
+
+  /** Grouping takes several calls on several devices, so these changes run one after another. */
+  #inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const result = this.#queue.then(work);
+    this.#queue = result.catch(() => {});
+    return result;
+  }
+
+  async setSpeaker(id: string, patch: { power?: boolean; volume?: number; input?: string; station?: number }): Promise<void> {
+    const { device, zone } = this.#target(id);
+    if (patch.input !== undefined && !zone.inputs.includes(patch.input)) throw new Error('Unknown input');
+    // Per the specification, a device leaving on its own must also be taken out of its group.
+    const station = device.stations.find((p) => p.num === patch.station);
+    if (patch.station !== undefined && !station) throw new Error('Unknown station');
+    if (patch.power === false || patch.input !== undefined || station) {
+      await this.#inTurn(async () => {
+        if (device.group.role === 'client' && zone.input === 'mc_link') await this.#leave(device);
+        else if (patch.power === false && device.group.role === 'server' && device.group.serverZone === zone.id) {
+          await this.#dissolve(device);
+        }
+      });
+    }
+    if (patch.power !== undefined) {
+      await device.client.get(`${zone.id}/setPower?power=${patch.power ? 'on' : 'standby'}`);
+      zone.power = patch.power;
+    }
+    if (patch.input !== undefined) {
+      await device.client.get(`${zone.id}/setInput?input=${encodeURIComponent(patch.input)}`);
+      zone.input = patch.input;
+    }
+    if (station) {
+      await device.client.get(`netusb/recallPreset?zone=${zone.id}&num=${station.num}`);
+      zone.input = 'net_radio';
+      device.playing = station.name;
+    }
+    if (patch.volume !== undefined) {
+      const raw = zone.min + Math.round(((patch.volume / 100) * (zone.max - zone.min)) / zone.step) * zone.step;
+      await device.client.get(`${zone.id}/setVolume?volume=${raw}`);
+      zone.volume = raw;
+    }
+    this.#emit();
+  }
+
+  #serverOf(client: Device): Device | undefined {
+    return [...this.#devices.values()].find((d) => d.group.role === 'server' && d.group.id === client.group.id);
+  }
+
+  async #clearClient(device: Device): Promise<void> {
+    await device.client.post('dist/setClientInfo', { group_id: '', zone: device.zones.map((z) => z.id) });
+    device.group = noGroup;
+  }
+
+  /** Takes one client out of its group. */
+  async #leave(device: Device): Promise<void> {
+    const server = this.#serverOf(device);
+    await this.#clearClient(device);
+    if (!server) return;
+    const remaining = server.group.clients.filter((a) => a !== device.address);
+    if (!remaining.length) return this.#dissolve(server);
+    await server.client.post('dist/setServerInfo', {
+      group_id: server.group.id,
+      zone: server.group.serverZone,
+      type: 'remove',
+      client_list: [device.address],
+    });
+    await server.client.get(`dist/startDistribution?num=${this.#otherGroups(server)}`);
+    server.group = { ...server.group, clients: remaining };
+  }
+
+  async #dissolve(server: Device): Promise<void> {
+    const clients = [...this.#devices.values()].filter((d) => server.group.clients.includes(d.address));
+    // An unreachable client must not keep the rest of the group together.
+    await Promise.allSettled(clients.map((c) => this.#clearClient(c)));
+    await server.client.get('dist/stopDistribution');
+    await server.client.post('dist/setServerInfo', { group_id: '' });
+    server.group = noGroup;
+  }
+
+  #otherGroups(server: Device): number {
+    return [...this.#devices.values()].filter((d) => d !== server && d.group.role === 'server').length;
+  }
+
+  setGroup(masterId: string, memberIds: string[]): Promise<void> {
+    return this.#inTurn(async () => {
+      const { device: master, zone } = this.#target(masterId);
+      const members = memberIds.map((id) => this.#target(id));
+      if (members.some((m) => m.device === master)) throw new Error('Zones of one device cannot be grouped here');
+
+      if (!members.length) {
+        if (master.group.role === 'server') await this.#dissolve(master);
+        this.#emit();
+        void this.#poll(); // not awaited: an offline device elsewhere must not slow this down
+        return;
+      }
+      if (!master.serverZones.includes(zone.id)) throw new Error('This zone cannot lead a group');
+      if (master.group.role === 'client') await this.#leave(master);
+
+      const wanted = new Map<Device, string[]>();
+      for (const m of members) wanted.set(m.device, [...(wanted.get(m.device) ?? []), m.zone.id]);
+      const existing = master.group.role === 'server' && master.group.serverZone === zone.id ? master.group : undefined;
+      if (master.group.role === 'server' && !existing) await this.#dissolve(master);
+      const groupId = existing?.id ?? randomBytes(16).toString('hex').toUpperCase();
+      const addresses = [...wanted.keys()].map((d) => d.address);
+      const removed = (existing?.clients ?? []).filter((a) => !addresses.includes(a));
+      const added = addresses.filter((a) => !existing?.clients.includes(a));
+
+      if (!zone.power) await master.client.get(`${zone.id}/setPower?power=on`);
+      for (const [device, zones] of wanted) {
+        if (device.group.role === 'server') await this.#dissolve(device);
+        else if (device.group.role === 'client' && device.group.id !== groupId) await this.#leave(device);
+        for (const z of zones) await device.client.get(`${z}/setPower?power=on`);
+        await device.client.post('dist/setClientInfo', { group_id: groupId, zone: zones, server_ip_address: master.address });
+      }
+      for (const device of this.#devices.values()) {
+        if (removed.includes(device.address)) await this.#clearClient(device).catch(() => {});
+      }
+      const server = { group_id: groupId, zone: zone.id };
+      if (removed.length) await master.client.post('dist/setServerInfo', { ...server, type: 'remove', client_list: removed });
+      if (added.length) await master.client.post('dist/setServerInfo', { ...server, type: 'add', client_list: added });
+      await master.client.get(`dist/startDistribution?num=${this.#otherGroups(master)}`);
+      await Promise.all([master, ...wanted.keys()].map((d) => this.#refresh(d)));
+      void this.#poll(); // looks again soon while the group is still forming
+    });
+  }
+
+  /** Reads who is at an address, without changing anything. */
+  async probe(address: string): Promise<FoundDevice> {
+    if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(address) || !privateAddress.test(address)) {
+      throw new Error('Enter the address of the speaker on your home network, such as 192.168.1.30');
+    }
+    const client = new YamahaClient(address, this.#options.port);
+    const info = await client.get('system/getDeviceInfo').catch(() => {
+      throw new Error('No MusicCast device answers at that address');
+    });
+    const network = await client.get('system/getNetworkStatus');
+    const id = String(info.device_id);
+    this.#found.set(id, address);
+    return { id, name: String(network.network_name || info.model_name), address, added: this.#devices.has(id) };
+  }
+
+  async discover(): Promise<FoundDevice[]> {
+    const results = await Promise.allSettled((await this.#options.find()).map((a) => this.probe(a)));
+    return results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+  }
+
+  async add(deviceId: string): Promise<void> {
+    const address = this.#found.get(deviceId);
+    if (!address) throw new Error('Search for the speaker first');
+    const device = this.#newDevice(deviceId, address, 'Speaker');
+    this.#devices.set(deviceId, device);
+    await this.#refresh(device);
+    this.#save();
+    this.#emit();
+  }
+
+  async remove(deviceId: string): Promise<void> {
+    if (!this.#devices.delete(deviceId)) throw new Error('Unknown speaker');
+    this.#save();
+    this.#emit();
+  }
+}

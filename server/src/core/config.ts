@@ -9,6 +9,7 @@ export interface Config {
   speakerRooms: Record<string, string>; // speaker id -> room id
   hiddenRooms: string[];
   roomOrder: string[]; // rooms not listed follow in their natural order
+  speakers: { id: string; address: string; name: string }[]; // added MusicCast devices
   place?: Place; // for the weather
 }
 
@@ -18,6 +19,7 @@ export const defaultConfig = (): Config => ({
   speakerRooms: {},
   hiddenRooms: [],
   roomOrder: [],
+  speakers: [],
 });
 
 export class ConfigStore {

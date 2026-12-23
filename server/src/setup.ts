@@ -18,6 +18,15 @@ export function setupRoutes(hub: Hub): SetupRoutes {
     'lights/probe': (body) => hub.lights.probe(text(body.address, 15)),
     'lights/pair': (body) => hub.lights.pair(text(body.deviceId, 100)),
     'audio/discover': () => hub.audio.discover(),
+    'audio/probe': (body) => hub.audio.probe(text(body.address, 15)),
+    'audio/add': async (body) => {
+      await hub.audio.add(text(body.deviceId, 100));
+      return done();
+    },
+    'audio/remove': async (body) => {
+      await hub.audio.remove(text(body.deviceId, 100));
+      return done();
+    },
     'rooms/add': async (body) => {
       const { extraRooms } = hub.config.current;
       hub.config.update({ extraRooms: [...extraRooms, { id: `extra-${randomUUID()}`, name: text(body.name) }] });

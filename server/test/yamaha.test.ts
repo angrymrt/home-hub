@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict';
+import { createSocket } from 'node:dgram';
+import { createServer, type Server } from 'node:http';
+import { after, describe, it } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { YamahaAudio } from '../src/adapters/yamaha/adapter.ts';
+import { isMusicCast } from '../src/adapters/yamaha/discovery.ts';
+import { ConfigStore } from '../src/core/config.ts';
+
+/** A stand-in MusicCast device on its own loopback address. */
+async function fakeSpeaker(address: string, port: number, id: string, name: string, log: string[]) {
+  const device = { power: 'standby', volume: 20, input: 'net_radio', group: '', role: 'none', clients: [] as string[] };
+  let eventPort = 0;
+  const server: Server = createServer(async (req, res) => {
+    let text = '';
+    for await (const chunk of req) text += chunk;
+    if (req.headers['x-appport']) eventPort = Number(req.headers['x-appport']);
+    const url = new URL(req.url!.replace('/YamahaExtendedControl/v1/', '/'), 'http://x');
+    const body = text ? JSON.parse(text) : undefined;
+    const query = url.searchParams;
+    if (/\/(set|start|stop)/.test(url.pathname)) log.push(`${name} ${url.pathname.slice(1)}${url.search}`);
+    let answer: object = {};
+    switch (url.pathname) {
+      case '/system/getDeviceInfo': answer = { device_id: id, model_name: 'WXC-50' }; break;
+      case '/system/getNetworkStatus': answer = { network_name: name }; break;
+      case '/system/getFeatures':
+        answer = {
+          zone: [{ id: 'main', input_list: ['net_radio', 'spotify', 'mc_link'], range_step: [{ id: 'volume', min: 0, max: 60, step: 1 }] }],
+          distribution: { server_zone_list: ['main'] },
+        };
+        break;
+      case '/main/getStatus': answer = { power: device.power, volume: device.volume, input: device.input }; break;
+      case '/main/setPower': device.power = query.get('power')!; break;
+      case '/main/setVolume': device.volume = Number(query.get('volume')); break;
+      case '/main/setInput': device.input = query.get('input')!; break;
+      case '/netusb/getPresetInfo':
+        answer = { preset_info: [{ input: 'net_radio', text: 'Jazz FM' }, { input: 'unknown', text: '' }, { input: 'net_radio', text: 'News' }] };
+        break;
+      case '/netusb/getPlayInfo': answer = { input: 'net_radio', artist: 'Jazz FM' }; break;
+      case '/netusb/recallPreset': device.input = 'net_radio'; log.push(`${name} netusb/recallPreset${url.search}`); break;
+      case '/dist/getDistributionInfo':
+        answer = { group_id: device.group, role: device.role, server_zone: 'main', client_list: device.clients.map((ip_address) => ({ ip_address })) };
+        break;
+      case '/dist/setClientInfo':
+        Object.assign(device, { group: body.group_id, role: body.group_id ? 'client' : 'none', input: body.group_id ? 'mc_link' : 'net_radio' });
+        break;
+      case '/dist/setServerInfo':
+        device.group = body.group_id;
+        device.role = body.group_id ? 'server' : 'none';
+        if (body.type === 'add') device.clients.push(...body.client_list);
+        else if (body.type === 'remove') device.clients = device.clients.filter((c) => !body.client_list.includes(c));
+        else device.clients = [];
+        break;
+    }
+    res.end(JSON.stringify({ response_code: 0, ...answer }));
+  });
+  await new Promise<void>((done) => server.listen(port, address, done));
+  const close = () => {
+    server.closeAllConnections();
+    server.close();
+  };
+  after(close);
+  return {
+    device,
+    close,
+    port: (server.address() as { port: number }).port,
+    event(payload: object) {
+      const socket = createSocket('udp4');
+      socket.bind(0, address, () => socket.send(JSON.stringify(payload), eventPort, '127.0.0.1', () => socket.close()));
+    },
+  };
+}
+
+async function until(condition: () => boolean, ms = 3000): Promise<void> {
+  const end = Date.now() + ms;
+  while (!condition()) {
+    assert.ok(Date.now() < end, 'timed out');
+    await sleep(10);
+  }
+}
+
+async function setup(pollMs = 60_000) {
+  const log: string[] = [];
+  const living = await fakeSpeaker('127.0.0.2', 0, 'AAA', 'Living Room', log);
+  const kitchen = await fakeSpeaker('127.0.0.3', living.port, 'BBB', 'Kitchen', log);
+  const config = new ConfigStore();
+  const audio = new YamahaAudio(config, { port: living.port, eventPort: 0, pollMs, find: async () => ['127.0.0.2', '127.0.0.3'] });
+  after(() => audio.stop());
+  await audio.start();
+  for (const found of await audio.discover()) await audio.add(found.id);
+  const speaker = (id: 'AAA' | 'BBB') => audio.speakers().find((s) => s.id === `${id}:main`)!;
+  return { log, living, kitchen, config, audio, speaker };
+}
+
+describe('yamaha', () => {
+  it('recognises a MusicCast device description', () => {
+    assert.equal(isMusicCast('<manufacturer>Yamaha Corporation</manufacturer><yamaha:X_yxcControlURL>/x/</yamaha:X_yxcControlURL>'), true);
+    assert.equal(isMusicCast('<manufacturer>Other</manufacturer>'), false);
+  });
+
+  it('finds, adds and remembers speakers, with volume as a percentage', async () => {
+    const { config, speaker } = await setup();
+    assert.equal(speaker('AAA').name, 'Living Room');
+    assert.equal(speaker('AAA').volume, 33);
+    assert.deepEqual(speaker('AAA').inputs.map((i) => i.name), ['Net Radio', 'Spotify']);
+    assert.deepEqual(config.current.speakers.map((s) => s.id), ['AAA', 'BBB']);
+  });
+
+  it('controls power, volume and input', async () => {
+    const { audio, living, log } = await setup();
+    await audio.setSpeaker('AAA:main', { power: true, volume: 50, input: 'spotify' });
+    assert.deepEqual(log, ['Living Room main/setPower?power=on', 'Living Room main/setInput?input=spotify', 'Living Room main/setVolume?volume=30']);
+    assert.equal(living.device.volume, 30);
+  });
+
+  it('lists the saved radio stations and plays one', async () => {
+    const { audio, speaker, log } = await setup();
+    assert.deepEqual(speaker('AAA').stations, [{ num: 1, name: 'Jazz FM' }, { num: 3, name: 'News' }]);
+    await audio.setSpeaker('AAA:main', { power: true, station: 3 });
+    assert.equal(log.at(-1), 'Living Room netusb/recallPreset?zone=main&num=3');
+    assert.equal(speaker('AAA').station, 'News');
+    await assert.rejects(audio.setSpeaker('AAA:main', { station: 2 }), /Unknown station/);
+  });
+
+  it('follows changes made elsewhere, through UDP events', async () => {
+    const { living, speaker } = await setup();
+    living.device.power = 'on';
+    living.event({ main: { power: 'on' } });
+    await until(() => speaker('AAA').power);
+  });
+
+  it('builds and dissolves a group in the order the specification gives', async () => {
+    const { audio, speaker, log, kitchen } = await setup();
+    await audio.setGroup('AAA:main', ['BBB:main']);
+    assert.deepEqual(log.map((l) => l.replace(/\?.*/, '')), [
+      'Living Room main/setPower',
+      'Kitchen main/setPower',
+      'Kitchen dist/setClientInfo',
+      'Living Room dist/setServerInfo',
+      'Living Room dist/startDistribution',
+    ]);
+    assert.equal(speaker('BBB').linkedTo, 'AAA:main');
+    log.length = 0;
+    await audio.setGroup('AAA:main', []);
+    assert.deepEqual(log, ['Kitchen dist/setClientInfo', 'Living Room dist/stopDistribution', 'Living Room dist/setServerInfo']);
+    assert.equal(speaker('BBB').linkedTo, undefined);
+    assert.equal(kitchen.device.role, 'none');
+  });
+
+  it('takes a grouped speaker out of the group when it is turned off', async () => {
+    const { audio, living, kitchen } = await setup();
+    await audio.setGroup('AAA:main', ['BBB:main']);
+    await audio.setSpeaker('BBB:main', { power: false });
+    assert.deepEqual([kitchen.device.role, kitchen.device.power, living.device.role], ['none', 'standby', 'none']);
+  });
+
+  it('shows one unreachable speaker as offline and keeps the other working', async () => {
+    const { audio, kitchen, speaker } = await setup(50);
+    kitchen.close();
+    await until(() => !speaker('BBB').online);
+    await assert.rejects(audio.setSpeaker('BBB:main', { power: true }), /offline/);
+    await audio.setSpeaker('AAA:main', { power: true });
+    assert.equal(speaker('AAA').power, true);
+  });
+
+  it('refuses addresses outside the home network', async () => {
+    const audio = new YamahaAudio(new ConfigStore());
+    await assert.rejects(audio.probe('8.8.8.8'), /home network/);
+  });
+});

@@ -30,6 +30,6 @@ Self-hosted touch panel for lights and audio on a Surface Pro 7 (Windows 11 Home
 
 ## Phases
 1. Skeleton, mocks, touch UI (done)
-2. Hue CLIP v2 (built, awaiting a real-bridge test). Certificate pinned per connection; never disable TLS checks globally
-3. Yamaha MusicCast
+2. Hue CLIP v2 (in use with the real bridge). Certificate pinned per connection; never disable TLS checks globally
+3. Yamaha MusicCast (built, awaiting a test on real speakers)
 4-6 (later, do not build yet): Spotify, Nest, AI assistant through a small tool allowlist

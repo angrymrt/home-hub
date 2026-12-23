@@ -6,7 +6,7 @@ export function RoomScreen({ hub, state, room, onBack }: { hub: Hub; state: HubS
   const light = room.lightGroupId ? state.lights[room.lightGroupId] : undefined;
   const speakers = room.speakerIds.map((id) => state.speakers[id]).filter((s) => s !== undefined);
   const zones = state.rooms.filter((z) => z.parentId === room.id && !z.hidden);
-  const lights = [light, ...zones.map((z) => state.lights[z.lightGroupId!])].filter((g) => g !== undefined);
+  const zoneLights = zones.map((z) => state.lights[z.lightGroupId!]).filter((g) => g !== undefined);
 
   return (
     <main className="room">
@@ -15,11 +15,13 @@ export function RoomScreen({ hub, state, room, onBack }: { hub: Hub; state: HubS
         <h1>{room.name}</h1>
       </header>
       <div className="columns">
-        {lights.map((group) => (
-          <LightCard key={group.id} hub={hub} light={group} title={group.id === light?.id ? 'Lights' : group.name} />
-        ))}
+        {/* Music sits beside the room's own lights, so a row of zones cannot push it off screen. */}
+        {light && <LightCard hub={hub} light={light} title="Lights" />}
         {speakers.map((speaker) => (
           <SpeakerCard key={speaker.id} hub={hub} state={state} speaker={speaker} />
+        ))}
+        {zoneLights.map((group) => (
+          <LightCard key={group.id} hub={hub} light={group} title={group.name} />
         ))}
       </div>
     </main>
@@ -54,13 +56,14 @@ function SpeakerCard({ hub, state, speaker }: { hub: Hub; state: HubState; speak
   const members = others.filter((s) => s.linkedTo === speaker.id).map((s) => s.id);
   const master = speaker.linkedTo ? state.speakers[speaker.linkedTo] : undefined;
   const max = state.settings.maxVolume;
-  const set = (patch: { power?: boolean; volume?: number; input?: string }) =>
+  const set = (patch: { power?: boolean; volume?: number; input?: string; station?: number }) =>
     hub.send({ type: 'speaker.set', speakerId: speaker.id, ...patch });
   const volume = (value: number) => set({ volume: Math.min(max, Math.max(0, value)) });
 
   return (
     <section className={hub.failed.has(speaker.id) ? 'card failed' : 'card'}>
       <h2>🎵 {speaker.name} {!speaker.online && <em>Offline</em>}</h2>
+      {speaker.grouping && <p className="notice">Grouping… this can take a few minutes.</p>}
       <button
         className={speaker.power ? 'toggle on' : 'toggle'}
         disabled={!speaker.online}
@@ -95,6 +98,26 @@ function SpeakerCard({ hub, state, speaker }: { hub: Hub; state: HubState; speak
           </button>
         ))}
       </div>
+      {speaker.stations.length > 0 ? (
+        <div className="choices">
+          <span>📻 Radio</span>
+          {speaker.stations.map((station) => (
+            <button
+              key={station.num}
+              className={speaker.power && !master && speaker.input === 'net_radio' && speaker.station === station.name ? 'on' : ''}
+              disabled={!speaker.online}
+              onClick={() => set({ station: station.num, power: true })}
+            >
+              {station.name}
+            </button>
+          ))}
+        </div>
+      ) : (
+        speaker.online &&
+        speaker.inputs.some((i) => i.id === 'net_radio') && (
+          <p className="note">Save radio stations as presets in the MusicCast app and they show up here.</p>
+        )
+      )}
       {master ? (
         <div className="choices">
           <span>Playing along with {master.name}</span>

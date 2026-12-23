@@ -11,6 +11,7 @@ $task = 'Home Hub panel'
 
 if ($Uninstall) {
     Unregister-ScheduledTask -TaskName $task -Confirm:$false
+    Get-NetFirewallRule -DisplayName $task -ErrorAction SilentlyContinue | Remove-NetFirewallRule
     Write-Host "Removed the task. $Target and its data are left in place."
     return
 }
@@ -67,6 +68,12 @@ $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) 
     -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
 Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Principal $principal `
     -Settings $settings -Force | Out-Null
+
+# Speakers report changes by UDP, and answer the search the same way.
+$node = Join-Path $env:ProgramFiles 'nodejs\node.exe'
+Get-NetFirewallRule -DisplayName $task -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+New-NetFirewallRule -DisplayName $task -Direction Inbound -Program $node -Protocol UDP `
+    -RemoteAddress LocalSubnet -Action Allow -Profile Private | Out-Null
 
 # On mains power the panel never sleeps and the screen stays on; the app dims itself.
 powercfg /change standby-timeout-ac 0

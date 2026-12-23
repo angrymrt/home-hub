@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { HueLights } from './adapters/hue/adapter.ts';
 import { MockAudio } from './adapters/mock/audio.ts';
 import { MockLights } from './adapters/mock/lights.ts';
-import { NoAudio } from './adapters/none.ts';
+import { YamahaAudio } from './adapters/yamaha/adapter.ts';
 import { ConfigStore } from './core/config.ts';
 import { Hub } from './core/hub.ts';
 import { log } from './core/log.ts';
@@ -29,7 +29,7 @@ if (demo) {
 } else {
   const caFile = join(dataDir, 'hue-ca.pem');
   const ca = existsSync(caFile) ? readFileSync(caFile, 'utf8') : undefined;
-  hub = new Hub(new HueLights(new SecretStore(dataDir), { ca }), new NoAudio(), config);
+  hub = new Hub(new HueLights(new SecretStore(dataDir), { ca }), new YamahaAudio(config), config);
 }
 await hub.start();
 
