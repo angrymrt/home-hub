@@ -61,8 +61,13 @@ function SpeakerCard({ hub, state, speaker }: { hub: Hub; state: HubState; speak
   const volume = (value: number) => set({ volume: Math.min(max, Math.max(0, value)) });
 
   return (
-    <section className={hub.failed.has(speaker.id) ? 'card failed' : 'card'}>
+    <section className={hub.failed.has(speaker.id) ? 'card speaker failed' : 'card speaker'}>
       <h2>🎵 {speaker.name} {!speaker.online && <em>Offline</em>}</h2>
+      {speaker.nowPlaying && (
+        <p className="now-playing">
+          <b>{speaker.nowPlaying.title}</b> {speaker.nowPlaying.artist}
+        </p>
+      )}
       {speaker.grouping && <p className="notice">Grouping… this can take a few minutes.</p>}
       <button
         className={speaker.power ? 'toggle on' : 'toggle'}

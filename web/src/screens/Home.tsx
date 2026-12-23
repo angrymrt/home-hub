@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { HubState, Room } from '../../../shared/model.ts';
+import type { HubState, Room, Speaker } from '../../../shared/model.ts';
 import type { Screen } from '../App.tsx';
-import { dashboardOf } from '../logic.ts';
+import { dashboardOf, gridFor } from '../logic.ts';
 import type { Hub } from '../useHub.ts';
 import { Dimmer } from './Dimmer.tsx';
 import { clock, date } from './format.ts';
@@ -18,6 +18,8 @@ export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now
   }, [confirming]);
 
   const cancelHold = () => window.clearTimeout(holdTimer.current);
+  const tiles = dashboardOf(state.rooms);
+  const grid = gridFor(tiles.length);
 
   return (
     <main className="home">
@@ -48,8 +50,11 @@ export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now
       {!state.integrations.lights.online && (
         <p className="notice">{state.integrations.lights.detail ?? 'Connecting to the lights…'}. Hold for setup.</p>
       )}
-      <section className="tiles">
-        {dashboardOf(state.rooms).map(({ room, zones }) => (
+      <section
+        className="tiles"
+        style={{ gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${grid.rows}, minmax(0, 1fr))` }}
+      >
+        {tiles.map(({ room, zones }) => (
           <Tile key={room.id} hub={hub} state={state} room={room} zones={zones} open={() => open({ name: 'room', roomId: room.id })} />
         ))}
       </section>
@@ -61,59 +66,89 @@ function Tile({ hub, state, room, zones, open }: { hub: Hub; state: HubState; ro
   const light = room.lightGroupId ? state.lights[room.lightGroupId] : undefined;
   const speakers = room.speakerIds.map((id) => state.speakers[id]).filter((s) => s !== undefined);
   const failed = [room.lightGroupId, ...room.speakerIds, ...zones.map((z) => z.lightGroupId)].some((id) => id && hub.failed.has(id));
-  const active = (light?.online && light.on) || speakers.some((s) => s.online && s.power);
+  const lit = light?.online && light.on;
+  const playing = speakers.some((s) => s.online && s.power);
 
   return (
-    <article className={['tile', active && 'active', failed && 'failed'].filter(Boolean).join(' ')}>
+    <article className={['tile', lit && 'lit', playing && 'playing', failed && 'failed'].filter(Boolean).join(' ')}>
       <button className="tile-title" onClick={open}>
         <h2>{room.name}{room.zone && <small>Zone</small>}</h2>
         <span aria-hidden="true">›</span>
       </button>
-      <div className="tile-buttons">
+      <div className="tile-body">
         {light && <Dimmer hub={hub} light={light} />}
-        {speakers.map((speaker) => (
-          <button
-            key={speaker.id}
-            className={speaker.online && speaker.power ? 'toggle on' : 'toggle'}
-            disabled={!speaker.online}
-            aria-pressed={speaker.power}
-            onClick={() => hub.send({ type: 'speaker.set', speakerId: speaker.id, power: !speaker.power })}
-          >
-            <b>🎵 {speakers.length > 1 ? speaker.name : 'Music'}</b>
-            <span>
-              {!speaker.online
-                ? 'Offline'
-                : speaker.grouping
-                ? 'Grouping…'
-                : !speaker.power
-                  ? 'Off'
-                  : speaker.linkedTo
-                    ? `With ${state.speakers[speaker.linkedTo]?.name ?? 'another room'}`
-                    : speaker.station ?? speaker.inputs.find((i) => i.id === speaker.input)?.name ?? speaker.input}
-            </span>
-          </button>
-        ))}
+        {(speakers.length > 0 || zones.length > 0) && (
+          <div className="tile-side">
+            {speakers.map((speaker) => (
+              <MusicButton key={speaker.id} hub={hub} state={state} speaker={speaker} named={speakers.length > 1} />
+            ))}
+            {zones.length > 0 && (
+              <div className="zones">
+                {zones.map((zone) => {
+                  const group = state.lights[zone.lightGroupId!];
+                  if (!group) return null;
+                  return (
+                    <button
+                      key={group.id}
+                      className={group.online && group.on ? 'on' : ''}
+                      disabled={!group.online}
+                      aria-pressed={group.online && group.on}
+                      onClick={() => hub.send({ type: 'lights.set', lightGroupId: group.id, on: !group.on })}
+                    >
+                      {group.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
       </div>
-      {zones.length > 0 && (
-        <div className="zones">
-          {zones.map((zone) => {
-            const group = state.lights[zone.lightGroupId!];
-            if (!group) return null;
-            const on = group.online && group.on;
-            return (
-              <button
-                key={group.id}
-                className={on ? 'on' : ''}
-                disabled={!group.online}
-                aria-pressed={on}
-                onClick={() => hub.send({ type: 'lights.set', lightGroupId: group.id, on: !group.on })}
-              >
-                {group.name}
-              </button>
-            );
-          })}
+    </article>
+  );
+}
+
+/** Music is blue and card-shaped, so it cannot be mistaken for a light. */
+function MusicButton({ hub, state, speaker, named }: { hub: Hub; state: HubState; speaker: Speaker; named: boolean }) {
+  const on = speaker.online && speaker.power;
+  const master = speaker.linkedTo ? state.speakers[speaker.linkedTo] : undefined;
+  const source = master ?? speaker;
+  const input = source.inputs.find((i) => i.id === source.input)?.name ?? source.input;
+  const title = !speaker.online
+    ? 'Offline'
+    : speaker.grouping
+      ? 'Grouping…'
+      : !speaker.power
+        ? 'Off'
+        : (source.nowPlaying?.title ?? source.station ?? input);
+  const detail = !on ? 'Tap to play' : master ? `With ${master.name}` : source.nowPlaying?.artist || input;
+
+  const volume = (step: number) =>
+    hub.send({
+      type: 'speaker.set',
+      speakerId: speaker.id,
+      volume: Math.min(state.settings.maxVolume, Math.max(0, speaker.volume + step)),
+    });
+
+  return (
+    <div className={on ? 'music on' : 'music'}>
+      <button
+        className="music-power"
+        disabled={!speaker.online}
+        aria-pressed={on}
+        onClick={() => hub.send({ type: 'speaker.set', speakerId: speaker.id, power: !speaker.power })}
+      >
+        <span>🔊 {named ? speaker.name : 'Music'}</span>
+        <b>{title}</b>
+        <span>{detail}</span>
+      </button>
+      {on && (
+        <div className="music-volume">
+          <button onClick={() => volume(-3)} aria-label={`Quieter ${speaker.name}`}>−</button>
+          <span aria-label="Volume">{speaker.volume}</span>
+          <button onClick={() => volume(3)} aria-label={`Louder ${speaker.name}`}>+</button>
         </div>
       )}
-    </article>
+    </div>
   );
 }

@@ -7,6 +7,8 @@
   --track: #0d1016;
   --on: #e0a82e;
   --on-text: #241a00;
+  --music: #2f7de1;
+  --music-card: #142234;
   --danger: #c62f2f;
   color-scheme: dark;
   font-family: 'Segoe UI', system-ui, sans-serif;
@@ -21,7 +23,7 @@ body {
   touch-action: pan-y;
   overscroll-behavior: none;
 }
-main { height: 100vh; padding: 24px; display: flex; flex-direction: column; gap: 20px; overflow: auto; }
+main { height: 100vh; height: 100dvh; padding: 24px; display: flex; flex-direction: column; gap: 20px; overflow: auto; }
 h1, h2, p { margin: 0; }
 h1 { font-size: 2rem; }
 h2 { font-size: 1.6rem; }
@@ -58,18 +60,38 @@ header { display: flex; align-items: center; gap: 20px; }
 .all-off { min-height: 76px; min-width: 260px; font-size: 1.5rem; font-weight: 600; }
 .all-off.confirming { background: var(--danger); color: #fff; }
 
-.tiles { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(250px, 1fr); gap: 20px; }
-.tile, .card { background: var(--card); border-radius: 22px; border: 4px solid transparent; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-.tile.active { border-color: var(--on); }
+.home { overflow: hidden; }
+.tiles { flex: 1; min-height: 0; display: grid; gap: 16px; }
+.tile, .card { background: var(--card); border-radius: 22px; border: 4px solid transparent; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.tile { min-height: 0; overflow: hidden; }
+.tile.playing { border-color: var(--music); }
+.tile.lit { border-color: var(--on); }
 .tile.failed, .card.failed { border-color: var(--danger); animation: shake 0.4s; }
-.tile-title { background: transparent; display: flex; justify-content: space-between; align-items: center; padding: 0 4px; text-align: left; flex: 1; font-size: 1.6rem; }
-.tile-title { flex: none; }
-.zones { display: flex; flex-wrap: wrap; gap: 8px; }
-.zones button { flex: 1 1 auto; min-height: 48px; padding: 0 12px; font-size: 0.9rem; }
+.tile-title { flex: none; min-height: 48px; background: transparent; display: flex; justify-content: space-between; align-items: center; padding: 0 4px; text-align: left; }
+.tile-title h2 { font-size: 1.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-title small { display: inline-block; margin-left: 10px; font-size: 0.8rem; font-weight: 400; color: var(--muted); }
-.tile-buttons { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
-.tile-buttons .toggle { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 10px; font-size: 1.15rem; }
+.tile-body { flex: 1; min-height: 0; display: flex; gap: 12px; justify-content: center; }
+.tile-body > .dimmer { flex: 1; min-width: 0; min-height: 0; }
+.tile-body .dimmer-track { min-height: 0; }
+.tile-side { flex: 1.3; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.zones { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.zones button { min-height: 48px; padding: 0 8px; font-size: 0.85rem; line-height: 1.1; }
 
+.music { flex: 1 0 auto; display: flex; flex-direction: column; background: var(--music-card); border: 2px solid var(--music); border-radius: 26px; }
+.music.on { background: var(--music); color: #fff; }
+.music-power { flex: 1; min-height: 76px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; padding: 6px 14px; text-align: left; background: transparent; }
+.music-power > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.music-power > span { font-size: 0.85rem; opacity: 0.8; }
+.music-power b { flex: none; font-size: 1.15rem; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.music-volume { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 8px; }
+.music-volume button { flex: 1; min-width: 48px; min-height: 48px; padding: 0; font-size: 1.6rem; background: rgb(255 255 255 / 0.2); }
+.music-volume span { min-width: 2ch; text-align: center; font-weight: 600; }
+
+.card.speaker { background: var(--music-card); border-color: var(--music); }
+.card.speaker.failed { border-color: var(--danger); }
+.card.speaker button.on { background: var(--music); color: #fff; }
+.card.speaker input[type='range'] { accent-color: var(--music); }
+.now-playing b { display: block; font-size: 1.3rem; }
 .dimmer { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 100%; max-width: 170px; justify-self: center; align-self: stretch; }
 .dimmer-power { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 14px; font-size: 1rem; }
 .dimmer.on .dimmer-power b { color: var(--on); }

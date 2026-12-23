@@ -61,6 +61,7 @@ export function applyCommand(state: HubState, c: Command): HubState {
               : c.input !== undefined
                 ? undefined
                 : s.station,
+          nowPlaying: c.input !== undefined || c.station !== undefined ? undefined : s.nowPlaying,
           linkedTo: c.power === false || c.input !== undefined || c.station !== undefined ? undefined : s.linkedTo,
         };
       });

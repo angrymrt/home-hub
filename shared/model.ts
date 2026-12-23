@@ -41,6 +41,8 @@ export interface Speaker {
   stations: Station[];
   /** Name of the radio station that is on. */
   station?: string;
+  /** The song that is on, as far as the speaker knows it. */
+  nowPlaying?: { title: string; artist: string };
   /** Set when this speaker plays along with another one. */
   linkedTo?: string;
   /** A group is still being set up; some devices take minutes. */

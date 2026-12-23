@@ -36,7 +36,7 @@ async function fakeSpeaker(address: string, port: number, id: string, name: stri
       case '/netusb/getPresetInfo':
         answer = { preset_info: [{ input: 'net_radio', text: 'Jazz FM' }, { input: 'unknown', text: '' }, { input: 'net_radio', text: 'News' }] };
         break;
-      case '/netusb/getPlayInfo': answer = { input: 'net_radio', artist: 'Jazz FM' }; break;
+      case '/netusb/getPlayInfo': answer = { input: device.input, playback: 'play', artist: device.input === 'spotify' ? 'Some Band' : 'Jazz FM', track: 'A Song' }; break;
       case '/netusb/recallPreset': device.input = 'net_radio'; log.push(`${name} netusb/recallPreset${url.search}`); break;
       case '/dist/getDistributionInfo':
         answer = { group_id: device.group, role: device.role, server_zone: 'main', client_list: device.clients.map((ip_address) => ({ ip_address })) };
@@ -120,6 +120,14 @@ describe('yamaha', () => {
     assert.equal(log.at(-1), 'Living Room netusb/recallPreset?zone=main&num=3');
     assert.equal(speaker('AAA').station, 'News');
     await assert.rejects(audio.setSpeaker('AAA:main', { station: 2 }), /Unknown station/);
+  });
+
+  it('shows the song that Spotify is playing on the speaker', async () => {
+    const { living, speaker } = await setup();
+    Object.assign(living.device, { power: 'on', input: 'spotify' });
+    living.event({ main: { status_updated: true } });
+    await until(() => speaker('AAA').nowPlaying !== undefined);
+    assert.deepEqual(speaker('AAA').nowPlaying, { title: 'A Song', artist: 'Some Band' });
   });
 
   it('follows changes made elsewhere, through UDP events', async () => {

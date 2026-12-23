@@ -15,7 +15,8 @@ const speaker = (id: string, name: string, power: boolean, volume: number): Spea
   online: true,
   power,
   volume,
-  input: 'net_radio',
+  input: 'spotify',
+  nowPlaying: { title: 'Morning Light', artist: 'The Demo Band' },
   inputs,
   stations: [
     { num: 1, name: 'Radio One' },
@@ -59,6 +60,7 @@ export class MockAudio extends MockBase implements AudioAdapter {
     const { station: _, ...rest } = patch;
     Object.assign(target, rest);
     if (patch.input !== undefined) delete target.station;
+    if (patch.input !== undefined || station) delete target.nowPlaying;
     if (station) Object.assign(target, { input: 'net_radio', station: station.name });
     if (patch.power === false || patch.input !== undefined || station) delete target.linkedTo;
     if (patch.power === false) this.#unlinkFollowers(id);

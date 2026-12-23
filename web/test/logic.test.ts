@@ -3,7 +3,7 @@ import { it } from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import type { Command, CommandResult } from '../../shared/commands.ts';
 import type { HubState } from '../../shared/model.ts';
-import { CommandQueue, dashboardOf, levelAt, moveTile, viewOf } from '../src/logic.ts';
+import { CommandQueue, dashboardOf, gridFor, levelAt, moveTile, viewOf } from '../src/logic.ts';
 
 const state: HubState = {
   rev: 1,
@@ -77,4 +77,12 @@ it('moves a tile past rooms that have no tile of their own, and stops at the end
   assert.deepEqual(moveTile(all, tiles, 'b', -1), ['b', 'hidden', 'a', 'c']);
   assert.deepEqual(moveTile(all, tiles, 'a', -1), all);
   assert.deepEqual(moveTile(all, tiles, 'c', 1), all);
+});
+
+it('always has a grid cell for every tile', () => {
+  for (let n = 1; n <= 40; n++) {
+    const { columns, rows } = gridFor(n);
+    assert.ok(columns * rows >= n && columns * (rows - 1) < n);
+  }
+  assert.deepEqual(gridFor(4), { columns: 2, rows: 2 });
 });

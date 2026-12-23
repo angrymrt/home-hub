@@ -37,6 +37,13 @@ interface Group {
 
 const noGroup: Group = { id: '', role: 'none', serverZone: 'main', clients: [], building: false };
 
+interface Playing {
+  input: string;
+  artist: string;
+  track: string;
+  running: boolean;
+}
+
 interface Device {
   id: string;
   name: string;
@@ -48,8 +55,8 @@ interface Device {
   serverZones: string[];
   group: Group;
   stations: Station[];
-  /** What Net Radio is playing on this device. */
-  playing: string | undefined;
+  /** What the device's streaming player is doing; Spotify Connect shows up here too. */
+  playing: Playing | undefined;
 }
 
 const inputNames: Record<string, string> = {
@@ -165,7 +172,14 @@ export class YamahaAudio implements AudioAdapter {
     const all = [...this.#devices.values()];
     if (all.some((d) => d.failures >= 3)) await this.#followAddresses();
     // Look again sooner while something is offline or a group is forming.
-    const hurry = all.some((d) => d.group.building) ? 2000 : all.some((d) => !d.online) ? 10_000 : this.#options.pollMs;
+    // Songs change on their own, so look more often while something plays, in case events are blocked.
+    const hurry = all.some((d) => d.group.building)
+      ? 2000
+      : all.some((d) => d.playing?.running)
+        ? 5000
+        : all.some((d) => !d.online)
+          ? 10_000
+          : this.#options.pollMs;
     clearTimeout(this.#timer);
     this.#timer = setTimeout(() => void this.#poll(), Math.min(hurry, this.#options.pollMs));
     this.#timer.unref();
@@ -207,7 +221,7 @@ export class YamahaAudio implements AudioAdapter {
             building: info.status === 'building',
           }
         : noGroup;
-      if (device.zones.some((z) => z.inputs.includes('net_radio'))) await this.#readRadio(device);
+      await this.#readPlayer(device);
       device.online = true;
       device.failures = 0;
     } catch (error) {
@@ -218,21 +232,30 @@ export class YamahaAudio implements AudioAdapter {
     if (snapshot() !== before) this.#emit();
   }
 
-  /** The saved Net Radio presets, and the station that is on. */
-  async #readRadio(device: Device): Promise<void> {
-    // A model without presets says no; that is not a fault.
+  /** The saved Net Radio presets, and what is playing. */
+  async #readPlayer(device: Device): Promise<void> {
+    // A model without a streaming player says no; that is not a fault.
     const optional = (path: string) =>
       device.client.get(path).catch((error) => {
         if (error instanceof Refused) return undefined;
         throw error;
       });
-    const presets = await optional('netusb/getPresetInfo');
-    device.stations = (presets?.preset_info ?? []).flatMap((p: { input?: string; text?: string }, index: number) =>
-      p.input === 'net_radio' && p.text ? [{ num: index + 1, name: p.text }] : [],
-    );
-    const playing = device.zones.some((z) => z.input === 'net_radio') ? await optional('netusb/getPlayInfo') : undefined;
-    // For Net Radio the "artist" field holds the station name.
-    device.playing = playing?.input === 'net_radio' ? String(playing.artist || '') || undefined : undefined;
+    if (device.zones.some((z) => z.inputs.includes('net_radio'))) {
+      const presets = await optional('netusb/getPresetInfo');
+      device.stations = (presets?.preset_info ?? []).flatMap((p: { input?: string; text?: string }, index: number) =>
+        p.input === 'net_radio' && p.text ? [{ num: index + 1, name: p.text }] : [],
+      );
+    }
+    const info = device.zones.some((z) => z.power) ? await optional('netusb/getPlayInfo') : undefined;
+    device.playing =
+      info && (info.playback === 'play' || info.playback === 'pause')
+        ? {
+            input: String(info.input),
+            artist: String(info.artist ?? ''),
+            track: String(info.track ?? ''),
+            running: info.playback === 'play',
+          }
+        : undefined;
   }
 
   /** Name, zones and their inputs and volume range. */
@@ -280,6 +303,7 @@ export class YamahaAudio implements AudioAdapter {
             ? servers.find((s) => s.group.id === device.group.id)
             : undefined;
         const suffix = zone.id === 'main' ? '' : zone.isZoneB ? ' (Zone B)' : ` (Zone ${zone.id.slice(4)})`;
+        const playing = zone.power && device.playing?.input === zone.input ? device.playing : undefined;
         const inputs: SpeakerInput[] = zone.inputs.map((id) => ({ id, name: inputName(id) }));
         return {
           id: `${device.id}:${zone.id}`,
@@ -290,7 +314,9 @@ export class YamahaAudio implements AudioAdapter {
           input: zone.input,
           inputs,
           stations: zone.inputs.includes('net_radio') ? device.stations : [],
-          station: zone.input === 'net_radio' ? device.playing : undefined,
+          // For Net Radio the "artist" field holds the station name.
+          station: playing?.input === 'net_radio' ? playing.artist || undefined : undefined,
+          nowPlaying: playing?.track ? { title: playing.track, artist: playing.artist } : undefined,
           linkedTo: master && `${master.id}:${master.group.serverZone}`,
           grouping: device.group.building || undefined,
         };
@@ -339,7 +365,7 @@ export class YamahaAudio implements AudioAdapter {
     if (station) {
       await device.client.get(`netusb/recallPreset?zone=${zone.id}&num=${station.num}`);
       zone.input = 'net_radio';
-      device.playing = station.name;
+      device.playing = { input: 'net_radio', artist: station.name, track: '', running: true };
     }
     if (patch.volume !== undefined) {
       const raw = zone.min + Math.round(((patch.volume / 100) * (zone.max - zone.min)) / zone.step) * zone.step;

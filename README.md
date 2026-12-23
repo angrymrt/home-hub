@@ -52,6 +52,8 @@ The key is stored in the data folder of the account that paired. The installed p
 2. Hold **Hold for setup**, tap **Search for speakers**, then **Add** for each one. If a speaker is not found, type its IP address and tap **Check**.
 3. A speaker joins the room with the same name automatically; otherwise choose its room under **Rooms**.
 
+The music card on a room tile turns the speaker on or off, has volume buttons while it is on, and shows the song or station the speaker reports, Spotify Connect included.
+
 Radio stations saved as **presets** for Net Radio in the MusicCast app appear as buttons on the room screen.
 
 The panel controls power, volume, input and grouping ("Also play in"). The loudest volume it will set is under **Limits**. A new group can take a few minutes on some models.

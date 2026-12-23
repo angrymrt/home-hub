@@ -20,6 +20,12 @@ export function targetsOf(c: Command): string[] {
   }
 }
 
+/** Columns and rows that make this many tiles fill the screen without scrolling. */
+export function gridFor(tiles: number): { columns: number; rows: number } {
+  const columns = tiles <= 3 ? Math.max(1, tiles) : tiles === 4 ? 2 : tiles <= 6 ? 3 : tiles <= 8 ? 4 : Math.ceil(Math.sqrt(tiles * 1.5));
+  return { columns, rows: Math.max(1, Math.ceil(tiles / columns)) };
+}
+
 /** Brightness for a touch at height y on a vertical bar: bottom is 1, top is 100. */
 export function levelAt(y: number, top: number, height: number): number {
   return Math.min(100, Math.max(1, Math.round(((top + height - y) / height) * 100)));
