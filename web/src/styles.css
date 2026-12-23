@@ -292,3 +292,22 @@ button.event { background: transparent; min-height: 48px; padding: 0; border-rad
 .details > * { flex: none; }
 .details p small { display: block; color: var(--muted); font-size: 0.8rem; }
 .details .description { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.day-sky { --sky: linear-gradient(#2f6fb8, #7fb6e8); }
+.night-sky { --sky: linear-gradient(#0b1030, #33316b); }
+.tile.sun-tile, .small-tile.sun-small { background: var(--sky); color: #fff; }
+.sun-tile svg { flex: 1; min-height: 0; width: 100%; fill: none; }
+.sun-tile .path { stroke: #ffffff77; stroke-width: 1.500; stroke-dasharray: 2 5; stroke-linecap: round; }
+.sun-tile .horizon { stroke: #ffffff99; stroke-width: 1.500; }
+.sun-tile .star { fill: #ffffffb0; }
+.sun-tile .sun { fill: #ffd84a; }
+.sun-tile .glow { fill: #ffd84a55; }
+.sun-tile .moon { fill: #e6ecff; filter: drop-shadow(0 0 4px #c9d6ffaa); }
+.sun-times { flex: none; display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; padding: 0 6px; }
+.sun-times > span { display: flex; flex-direction: column; font-size: 1.2rem; }
+.sun-times small { font-size: 0.85rem; opacity: 0.85; }
+.sun-times .next { align-items: flex-end; text-align: right; }
+.sun-times b { font-size: 2.4rem; line-height: 1; }
+.sun-small { align-items: center; justify-content: center; gap: 12px; min-height: 64px; padding: 0 14px; }
+.sun-small b { font-size: 1.4rem; }
+

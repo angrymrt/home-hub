@@ -8,7 +8,7 @@ const place = { name: 'Utrecht', latitude: 52.09, longitude: 5.12 };
 const answer = {
   current: { temperature_2m: 4.2, weather_code: 61, is_day: 0 },
   hourly: { time: ['2026-12-23T18:00'], temperature_2m: [4], weather_code: [61], precipitation_probability: [70], is_day: [0], wind_speed_10m: [22], wind_direction_10m: [225] },
-  daily: { time: ['2026-12-23'], weather_code: [61], temperature_2m_max: [6], temperature_2m_min: [1], precipitation_probability_max: [null] },
+  daily: { time: ['2026-12-23'], weather_code: [61], temperature_2m_max: [6], temperature_2m_min: [1], precipitation_probability_max: [null], sunrise: ['2026-12-23T08:46'], sunset: ['2026-12-23T16:30'] },
 };
 
 it('shows demo weather and sends nothing until a place is chosen', async () => {
@@ -23,7 +23,7 @@ it('keeps the last reading, marked as old, when the service fails', async () => 
   await service.refresh();
   assert.deepEqual([service.snapshot()!.temperature, service.snapshot()!.online], [4.2, true]);
   assert.deepEqual(service.snapshot()!.hours, [{ time: '18:00', temperature: 4, code: 61, isDay: false, rain: 70, wind: 22, windFrom: 225 }]);
-  assert.deepEqual(service.snapshot()!.days, [{ date: '2026-12-23', code: 61, high: 6, low: 1, rain: undefined }]);
+  assert.deepEqual(service.snapshot()!.days, [{ date: '2026-12-23', code: 61, high: 6, low: 1, rain: undefined, sunrise: '08:46', sunset: '16:30' }]);
   up = false;
   await service.refresh();
   assert.deepEqual([service.snapshot()!.temperature, service.snapshot()!.online], [4.2, false]);

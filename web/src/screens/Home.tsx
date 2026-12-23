@@ -7,6 +7,7 @@ import type { Hub } from '../useHub.ts';
 import { Dimmer } from './Dimmer.tsx';
 import { CalendarTile } from './Agenda.tsx';
 import { CogIcon, PowerIcon } from './icons.tsx';
+import { SunTile } from './SunCycle.tsx';
 import { VolumeBar } from './VolumeBar.tsx';
 import { WasteWidget } from './Waste.tsx';
 import { clock, date } from './format.ts';
@@ -43,7 +44,10 @@ export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now
           <span className="date">{date(now)}</span>
         </div>
         {state.weather && <WeatherWidget weather={state.weather} onOpen={() => open({ name: 'weather' })} />}
-        {state.waste && <WasteWidget waste={state.waste} now={now} onOpen={() => open({ name: 'waste' })} />}
+        {/* Without a calendar tile the bar is the only place left, whatever was chosen. */}
+        {state.waste && (state.settings.wasteIn !== 'calendar' || !state.calendar) && (
+          <WasteWidget waste={state.waste} now={now} onOpen={() => open({ name: 'waste' })} />
+        )}
         <button
           className="quiet cog"
           aria-label={t('Setup (hold)')}
@@ -76,7 +80,9 @@ export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now
         style={{ gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${grid.rows}, minmax(0, 1fr))` }}
       >
         {tiles.map(({ room, zones }) =>
-          room.calendar ? (
+          room.sun ? (
+            <SunTile key={room.id} days={state.weather?.days ?? []} now={now} />
+          ) : room.calendar ? (
             <CalendarTile key={room.id} state={state} now={now} open={() => open({ name: 'calendar' })} openWaste={() => open({ name: 'waste' })} />
           ) : (
           <Tile key={room.id} hub={hub} state={state} room={room} zones={zones} open={() => open({ name: 'room', roomId: room.id })} />
@@ -86,7 +92,9 @@ export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now
       {small.length > 0 && (
         <section className="small-tiles">
           {small.map(({ room }) =>
-            room.calendar ? (
+            room.sun ? (
+              <SunTile key={room.id} days={state.weather?.days ?? []} now={now} small />
+            ) : room.calendar ? (
               <CalendarTile key={room.id} state={state} now={now} small open={() => open({ name: 'calendar' })} openWaste={() => open({ name: 'waste' })} />
             ) : (
               <SmallTile key={room.id} hub={hub} state={state} room={room} open={() => open({ name: 'room', roomId: room.id })} />

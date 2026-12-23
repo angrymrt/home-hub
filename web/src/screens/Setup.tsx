@@ -157,7 +157,7 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
             const place = kind.indexOf(room.id);
             return (
               <div className="room-row" key={room.id}>
-                <span className="name">{room.calendar ? t('Calendar') : room.name}{room.zone && ` (${t('zone')})`}</span>
+                <span className="name">{room.calendar ? t('Calendar') : room.sun ? t('Sun') : room.name}{room.zone && ` (${t('zone')})`}</span>
                 {place >= 0 && (
                   <>
                     <button disabled={busy || place === 0} onClick={() => move(room.id, kind, -1)} aria-label={t('Move {name} up', { name: room.name })}>▲</button>
@@ -189,7 +189,7 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
                 }
               >
                 <option value="own">{t('Own tile')}</option>
-                {state.rooms.filter((r) => !r.calendar && !r.id.startsWith('room-')).map((room) => (
+                {state.rooms.filter((r) => !r.calendar && !r.sun && !r.id.startsWith('room-')).map((room) => (
                   <option key={room.id} value={room.id}>{room.name}</option>
                 ))}
               </select>
@@ -422,6 +422,19 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
           {state.waste && !state.waste.mock && (
             <button onClick={() => run(async () => void (await call('waste/remove')))}>{t('Remove address')}</button>
           )}
+          <p>{t('Show collection days in')}</p>
+          <div className="choices">
+            {([['bar', t('Top bar')], ['calendar', t('Calendar')], ['both', t('Both')]] as const).map(([wasteIn, label]) => (
+              <button
+                key={wasteIn}
+                className={state.settings.wasteIn === wasteIn ? 'on' : ''}
+                aria-pressed={state.settings.wasteIn === wasteIn}
+                onClick={() => run(async () => void (await call('waste/show', { wasteIn })))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </section>
       </div>
       {!hub.connected && <p>{t('Offline')}</p>}

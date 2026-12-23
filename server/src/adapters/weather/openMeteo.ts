@@ -6,11 +6,13 @@ const REFRESH_MS = 15 * 60_000;
 const RETRY_MS = 60_000;
 
 const demoDays = [2, 61, 3, 0, 80].map((code, i) => ({
-  date: new Date(Date.now() + i * 86_400_000).toISOString().slice(0, 10),
+  date: new Date(Date.now() + i * 86_400_000).toLocaleDateString('sv-SE'),
   code,
   high: 9 - (i % 4),
   low: 3 - (i % 3),
   rain: [10, 80, 30, 0, 60, 45, 5][i],
+  sunrise: '08:46',
+  sunset: '16:30',
 }));
 
 const demoHours = Array.from({ length: 6 }, (_, i) => ({
@@ -80,7 +82,7 @@ export class WeatherService {
       longitude: String(place.longitude),
       current: 'temperature_2m,weather_code,is_day',
       hourly: 'temperature_2m,weather_code,precipitation_probability,is_day,wind_speed_10m,wind_direction_10m',
-      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset',
       timezone: 'auto',
       forecast_days: '5',
       forecast_hours: '6', // counted from the current hour
@@ -91,6 +93,7 @@ export class WeatherService {
     };
     const optional = (value: unknown) => (typeof value === 'number' ? value : undefined);
     const { hourly, daily } = data;
+    const clockOf = (value: unknown) => (typeof value === 'string' ? value.slice(11, 16) : undefined);
     const hours = (hourly?.time ?? []).map((time: string, i: number) => ({
       time: time.slice(11, 16),
       temperature: number(hourly.temperature_2m?.[i]),
@@ -106,6 +109,8 @@ export class WeatherService {
       high: number(daily.temperature_2m_max?.[i]),
       low: number(daily.temperature_2m_min?.[i]),
       rain: optional(daily.precipitation_probability_max?.[i]),
+      sunrise: clockOf(daily.sunrise?.[i]),
+      sunset: clockOf(daily.sunset?.[i]),
     }));
     if (!days.length) throw new Error('Unexpected weather response');
     return {

@@ -90,6 +90,13 @@ const nl: Record<string, string> = {
   // Waste
   'Waste collection': 'Afvalkalender',
   'Out tonight': 'Vanavond buiten',
+  'Show collection days in': 'Ophaaldagen tonen in',
+  'Top bar': 'Balk',
+  'Both': 'Beide',
+  'Sun': 'Zon',
+  'Up tomorrow': 'Morgen op',
+  'Sunrise': 'Zon op',
+  'Sunset': 'Zon onder',
   'Garden & food': 'GFT',
   'Paper': 'Papier',
   'Residual & plastic': 'Rest en PMD',

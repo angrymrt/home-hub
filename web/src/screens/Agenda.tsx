@@ -6,7 +6,8 @@ import { agendaOf, dayLabel, type AgendaItem } from '../logic.ts';
 import { clock } from './format.ts';
 import { wasteEntries } from './Waste.tsx';
 
-const itemsOf = (state: HubState, now: Date) => agendaOf(state.calendar, wasteEntries(state.waste), now);
+const itemsOf = (state: HubState, now: Date) =>
+  agendaOf(state.calendar, state.settings.wasteIn === 'bar' ? [] : wasteEntries(state.waste), now);
 
 const shortDate = (d: Date) => d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
 

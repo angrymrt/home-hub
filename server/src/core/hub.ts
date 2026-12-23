@@ -134,6 +134,8 @@ export class Hub {
     }
     const calendar = this.calendar.snapshot();
     if (calendar) rooms.push({ id: 'calendar', name: 'Calendar', calendar: true, speakerIds: [] });
+    const weather = this.weather.snapshot();
+    if (weather?.days.some((day) => day.sunrise)) rooms.push({ id: 'sun', name: 'Sun', sun: true, speakerIds: [] });
     const position = (id: string) => (roomOrder.indexOf(id) + 1 || Infinity);
     rooms.sort((a, b) => position(a.id) - position(b.id) || 0); // Infinity - Infinity is NaN
     return {
@@ -143,7 +145,7 @@ export class Hub {
       speakers: byId(speakers),
       integrations: { lights: this.lights.status(), audio: this.audio.status() },
       settings,
-      weather: this.weather.snapshot(),
+      weather,
       waste: this.waste.snapshot(),
       calendar,
     };

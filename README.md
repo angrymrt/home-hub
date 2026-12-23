@@ -60,6 +60,10 @@ The panel controls power, volume, input and grouping ("Also play in"). The loude
 
 Speakers report changes over UDP (port 41100). If Windows Firewall asks about Node.js, allow it on private networks; without that the panel still updates every 30 seconds, and the search may find nothing. The install script adds the rule for the panel.
 
+## Sun and top bar
+
+A **Sun** tile shows the sun (or the moon at night) on its way between sunrise and sunset in the town chosen for the weather. Order, size and visibility are set under **Rooms**. Under **Waste collection** you choose whether collection days show in the top bar, in the calendar, or both.
+
 ## Calendar
 
 In setup, under **Calendar**, add one or more calendars with a name, a colour and their private iCal address. For Google Calendar, on a computer: Settings, pick the calendar, **Integrate calendar**, copy the **Secret address in iCal format** ([help](https://support.google.com/calendar/answer/37648)). Anyone with that address can read the calendar, so it is kept in `data/secrets.json`; you can reset it in Google at any time. Public calendars work too, with their public iCal address; Dutch holidays are at `https://calendar.google.com/calendar/ical/nl.dutch%23holiday%40group.v.calendar.google.com/public/basic.ics`. The panel only reads, and checks every 10 minutes.

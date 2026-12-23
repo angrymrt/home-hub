@@ -189,3 +189,27 @@ export function agendaOf(
     .filter((item) => item.end > now)
     .sort((a, b) => a.start.getTime() - b.start.getTime() || Number(b.allDay) - Number(a.allDay));
 }
+
+/**
+ * Day or night, how far along it is (0 to 1), when it began and when it ends.
+ * `tomorrow` says that the end is tomorrow. Days carry local "HH:MM" sun times.
+ */
+export function sunState(days: { date: string; sunrise?: string; sunset?: string }[], now: Date) {
+  const today = now.toLocaleDateString('sv-SE');
+  const index = days.findIndex((d) => d.date === today);
+  const day = days[index];
+  if (!day?.sunrise || !day.sunset) return undefined;
+  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  const current = now.getHours() * 60 + now.getMinutes();
+  const rise = minutes(day.sunrise);
+  const set = minutes(day.sunset);
+  if (current >= rise && current < set) {
+    return { isDay: true, progress: (current - rise) / (set - rise), from: day.sunrise, to: day.sunset, tomorrow: false };
+  }
+  // The night runs from sunset to the next sunrise; neighbouring days differ by about a minute.
+  const tomorrow = current >= set;
+  const to = (tomorrow ? (days[index + 1] ?? day) : day).sunrise!;
+  const sinceSet = (current - set + 1440) % 1440;
+  const length = (rise - set + 1440) % 1440;
+  return { isDay: false, progress: Math.min(1, sinceSet / length), from: day.sunset, to, tomorrow };
+}

@@ -3,7 +3,7 @@ import { it } from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import type { Command, CommandResult } from '../../shared/commands.ts';
 import type { HubState } from '../../shared/model.ts';
-import { CommandQueue, agendaOf, beaufort, dayLabel, dashboardOf, gridFor, levelAt, moveTile, project, tilesFor, viewOf, volumeAt } from '../src/logic.ts';
+import { CommandQueue, agendaOf, beaufort, dayLabel, dashboardOf, gridFor, levelAt, moveTile, project, tilesFor, viewOf, volumeAt, sunState } from '../src/logic.ts';
 
 const state: HubState = {
   rev: 1,
@@ -11,7 +11,7 @@ const state: HubState = {
   lights: { a: { id: 'a', kind: 'room', name: 'A', online: true, on: false, brightness: 50, scenes: [] } },
   speakers: {},
   integrations: { lights: { online: true, mock: true }, audio: { online: true, mock: true } },
-  settings: { maxVolume: 60, language: 'en', calendarEvents: 5 },
+  settings: { maxVolume: 60, language: 'en', calendarEvents: 5, wasteIn: 'both' },
 };
 
 it('shows a tap at once, and the old value again once it is no longer pending', () => {
@@ -118,4 +118,15 @@ it('mixes waste days into the agenda and drops what is over', () => {
   };
   const items = agendaOf(calendar, [{ date: '2026-12-24', title: 'Paper', colour: '#222222' }], new Date('2026-12-23T12:00:00'));
   assert.deepEqual(items.map((i) => [i.title, i.colour]), [['Paper', '#222222'], ['Dentist', '#111111']]);
+});
+
+it('knows where the sun is, by day and by night', () => {
+  const days = [
+    { date: '2026-12-23', sunrise: '08:00', sunset: '16:00' },
+    { date: '2026-12-24', sunrise: '08:01', sunset: '16:01' },
+  ];
+  const at = (hour: number) => sunState(days, new Date(2026, 11, 23, hour))!;
+  assert.deepEqual([at(12).isDay, at(12).progress], [true, 0.5]);
+  assert.deepEqual([at(0).isDay, at(0).progress, at(0).to, at(0).tomorrow], [false, 0.5, '08:00', false]);
+  assert.deepEqual([at(20).progress, at(20).from, at(20).to, at(20).tomorrow], [0.25, '16:00', '08:01', true]);
 });

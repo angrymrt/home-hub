@@ -121,6 +121,12 @@ export function setupRoutes(hub: Hub): SetupRoutes {
       hub.config.update({ settings: { ...hub.config.current.settings, calendarEvents } });
       return done();
     },
+    'waste/show': async (body) => {
+      const wasteIn = body.wasteIn;
+      if (wasteIn !== 'bar' && wasteIn !== 'calendar' && wasteIn !== 'both') throw new Error('Invalid value');
+      hub.config.update({ settings: { ...hub.config.current.settings, wasteIn } });
+      return done();
+    },
     'waste/find': (body) => {
       const postcode = text(body.postcode, 8).replace(/\s/g, '').toUpperCase();
       const houseNumber = Number(body.houseNumber);

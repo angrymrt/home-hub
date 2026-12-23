@@ -76,6 +76,8 @@ export interface ForecastHour {
 
 export interface ForecastDay {
   date: string; // "YYYY-MM-DD"
+  sunrise?: string; // "HH:MM", local to the place
+  sunset?: string;
   code: number;
   high: number;
   low: number;
@@ -104,6 +106,8 @@ export interface Room {
   zone?: boolean;
   /** The calendar is placed, sized and hidden like a room. */
   calendar?: boolean;
+  /** Sunrise and sunset, placed like a room too. */
+  sun?: boolean;
   parentId?: string;
   speakerIds: string[];
   /** Left off the dashboard by choice. "All off" still includes it. */
@@ -116,6 +120,7 @@ export interface Settings {
   maxVolume: number; // 0-100, enforced by the backend
   language: 'en' | 'nl';
   calendarEvents: number; // how many the dashboard tile lists
+  wasteIn: 'bar' | 'calendar' | 'both'; // where collection days appear
 }
 
 export interface WasteAddress {
