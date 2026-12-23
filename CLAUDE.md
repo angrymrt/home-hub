@@ -16,6 +16,7 @@ Self-hosted touch panel for lights and audio on a Surface Pro 7 (Windows 11 Home
 - `scripts/`: dev runner, panel install and start
 
 ## Conventions
+- Waste: `adapters/waste/ximmio.ts` (Almere, unofficial API). Never show demo dates outside demo mode
 - Weather: `adapters/weather/openMeteo.ts` (Open-Meteo, non-commercial, demo until a town is chosen in setup)
 - Always dark (owner's choice, replaces the brief's evening-only dark mode). Lights use the vertical `Dimmer`
 - TypeScript run directly by Node: `.ts` import extensions, erasable syntax only (no enums or parameter properties)

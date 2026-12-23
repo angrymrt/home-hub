@@ -5,6 +5,7 @@ import { dashboardOf, gridFor } from '../logic.ts';
 import type { Hub } from '../useHub.ts';
 import { Dimmer } from './Dimmer.tsx';
 import { VolumeBar } from './VolumeBar.tsx';
+import { WasteWidget } from './Waste.tsx';
 import { clock, date } from './format.ts';
 import { WeatherWidget } from './WeatherWidget.tsx';
 
@@ -32,6 +33,7 @@ export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now
           <span className="date">{date(now)}</span>
         </div>
         {state.weather && <WeatherWidget weather={state.weather} onOpen={() => open({ name: 'weather' })} />}
+        {state.waste && <WasteWidget waste={state.waste} now={now} onOpen={() => open({ name: 'waste' })} />}
         <button
           className="quiet"
           onPointerDown={() => (holdTimer.current = window.setTimeout(() => open({ name: 'setup' }), 1000))}

@@ -3,7 +3,7 @@ import { it } from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import type { Command, CommandResult } from '../../shared/commands.ts';
 import type { HubState } from '../../shared/model.ts';
-import { CommandQueue, beaufort, dashboardOf, gridFor, levelAt, moveTile, project, tilesFor, viewOf, volumeAt } from '../src/logic.ts';
+import { CommandQueue, beaufort, dayLabel, dashboardOf, gridFor, levelAt, moveTile, project, tilesFor, viewOf, volumeAt } from '../src/logic.ts';
 
 const state: HubState = {
   rev: 1,
@@ -100,4 +100,9 @@ it('lays out the map tiles that cover the view', () => {
 
 it('turns km/h into Beaufort', () => {
   assert.deepEqual([0, 5, 22, 29, 120].map(beaufort), [0, 1, 4, 5, 12]);
+});
+
+it('names a collection day relative to today', () => {
+  const now = new Date(2026, 11, 31, 22);
+  assert.deepEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-04'].map((d) => dayLabel(d, now)), [undefined, 'Today', 'Tomorrow', 'Monday']);
 });

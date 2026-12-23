@@ -60,6 +60,10 @@ The panel controls power, volume, input and grouping ("Also play in"). The loude
 
 Speakers report changes over UDP (port 41100). If Windows Firewall asks about Node.js, allow it on private networks; without that the panel still updates every 30 seconds, and the search may find nothing. The install script adds the rule for the panel.
 
+## Waste collection (Almere)
+
+In setup, under **Waste collection**, enter your postcode and house number. The dashboard then shows the next collection, highlights it the day before (also on the idle screen) and lists the coming ones when tapped. Dates come from Ximmio, the supplier of the gemeente's calendar. It is not a documented public API, so it may change. Your address stays in the data folder.
+
 ## Set up the panel (start on boot, full-screen Edge)
 
 1. Create a local standard account named `panel`: Settings > Accounts > Other users > Add account > *I don't have this person's sign-in information* > *Add a user without a Microsoft account*. Sign in to it once, then sign out.

@@ -79,8 +79,8 @@ header { display: flex; align-items: center; gap: 20px; }
 .small-music, .small-open { flex: none; min-width: 56px; padding: 0 12px; }
 .small-music.on { background: var(--music); color: #fff; }
 /* Rooms needs the most width: it gets its own column, the other cards stack beside it. */
-.setup .columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); grid-template-rows: auto auto 1fr; }
-.setup .card.rooms { grid-column: 2; grid-row: 1 / span 3; }
+.setup .columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); grid-template-rows: auto auto auto 1fr; }
+.setup .card.rooms { grid-column: 2; grid-row: 1 / span 4; }
 .room-row { display: grid; grid-template-columns: minmax(0, 1fr) 56px 56px 88px 96px; align-items: center; gap: 8px; }
 .room-row .name { overflow-wrap: anywhere; }
 .room-row button { padding: 0 4px; }
@@ -225,3 +225,35 @@ button.weather { background: transparent; padding: 0 12px; min-height: 76px; }
 .wind { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 4px; font-size: 0.75rem; color: var(--muted); }
 .wind i { display: inline-block; font-style: normal; color: var(--text); }
 .wind b { width: 100%; text-align: center; font-size: 1.1rem; color: var(--text); }
+
+.row input { min-width: 0; width: 100%; }
+.waste { display: flex; align-items: center; gap: 10px; text-align: left; font-size: 0.95rem; }
+button.waste { background: transparent; min-height: 76px; padding: 0 12px; }
+.waste > span { display: flex; flex-direction: column; }
+.waste > span > span { color: var(--muted); }
+.waste.soon, button.waste.soon { background: #2b2410; border: 2px solid var(--on); border-radius: 18px; padding: 8px 14px; }
+.idle .waste { margin-top: 28px; }
+.pickups { display: grid; gap: 10px; }
+.pickup { display: grid; grid-template-columns: 180px 170px 1fr; align-items: center; gap: 16px; background: var(--card); border-radius: 16px; padding: 14px 22px; }
+.bins { display: flex; flex-wrap: wrap; gap: 24px; }
+.bins > span { display: flex; align-items: center; gap: 8px; }
+
+/* The home header holds clock, weather, waste and two buttons: keep each on as few lines as possible. */
+.home header { gap: 12px; }
+.home header .date, .home header .quiet, .waste > span > * { white-space: nowrap; }
+.home header > button, .home header > .waste { flex: none; }
+.home header .all-off { min-width: 180px; }
+.home header .quiet { padding: 0 8px; }
+.music-power > .brand { white-space: normal; }
+/* Date under the time, which saves the width the other items need. */
+.home header > div:first-child { flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.1; }
+.home header .date { font-size: 1rem; }
+/* Narrow windows: icon and temperature are enough; the details are one tap away. */
+@media (max-width: 1200px) {
+  .weather-details { display: none; }
+  .home header .quiet { white-space: normal; width: 84px; }
+  .home header .all-off { min-width: 130px; }
+  .home header .time { font-size: 2.4rem; }
+  .home header .date { font-size: 0.85rem; }
+}
+.zones button { min-width: 0; overflow-wrap: anywhere; } .tile-side { overflow-x: hidden; }

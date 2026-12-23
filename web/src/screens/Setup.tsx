@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import type { FoundDevice, HubState } from '../../../shared/model.ts';
+import type { FoundDevice, HubState, WasteMatch } from '../../../shared/model.ts';
 import { dashboardOf, moveTile } from '../logic.ts';
 import { post, type Hub } from '../useHub.ts';
 
@@ -10,6 +10,9 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
   const [busy, setBusy] = useState(false);
   const [roomName, setRoomName] = useState('');
   const [town, setTown] = useState('');
+  const [postcode, setPostcode] = useState('');
+  const [houseNumber, setHouseNumber] = useState('');
+  const [homes, setHomes] = useState<WasteMatch[]>();
   const [address, setAddress] = useState('');
   const [speakerAddress, setSpeakerAddress] = useState('');
   const [places, setPlaces] = useState<{ name: string; region: string; latitude: number; longitude: number }[]>();
@@ -239,6 +242,42 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
             </button>
           ))}
           <p className="note">Weather data by Open-Meteo.com (CC BY 4.0). Town search based on GeoNames.</p>
+        </section>
+
+        <section className="card">
+          <h2>Waste collection</h2>
+          <p>{state.waste && !state.waste.mock ? `Showing ${state.waste.address}.` : 'Almere: enter your address.'}</p>
+          <form
+            className="row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void run(async () => setHomes(await call('waste/find', { postcode, houseNumber: Number(houseNumber) })));
+            }}
+          >
+            <input value={postcode} maxLength={7} placeholder="Postcode" onChange={(e) => setPostcode(e.target.value)} />
+            <input value={houseNumber} maxLength={5} inputMode="numeric" placeholder="Number" onChange={(e) => setHouseNumber(e.target.value)} />
+            <button disabled={busy || !postcode.trim() || !houseNumber.trim()}>Find</button>
+          </form>
+          {homes?.length === 0 && <p>No address found.</p>}
+          {homes?.map((home) => (
+            <button
+              key={home.id}
+              onClick={() =>
+                run(async () => {
+                  await call('waste/choose', home);
+                  setHomes(undefined);
+                  setPostcode('');
+                  setHouseNumber('');
+                  setMessage(`Waste calendar set to ${home.label}.`);
+                })
+              }
+            >
+              {home.label}
+            </button>
+          ))}
+          {state.waste && !state.waste.mock && (
+            <button onClick={() => run(async () => void (await call('waste/remove')))}>Remove address</button>
+          )}
         </section>
       </div>
       {!hub.connected && <p>Offline</p>}

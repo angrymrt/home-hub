@@ -3,12 +3,13 @@ import { Forecast } from './screens/Forecast.tsx';
 import { Home } from './screens/Home.tsx';
 import { Idle } from './screens/Idle.tsx';
 import { RoomScreen } from './screens/RoomScreen.tsx';
+import { WasteScreen } from './screens/Waste.tsx';
 import { Setup } from './screens/Setup.tsx';
 import { useHub } from './useHub.ts';
 
 const IDLE_AFTER_MS = 120_000;
 
-export type Screen = { name: 'home' } | { name: 'setup' } | { name: 'weather' } | { name: 'room'; roomId: string };
+export type Screen = { name: 'home' } | { name: 'setup' } | { name: 'weather' } | { name: 'waste' } | { name: 'room'; roomId: string };
 
 export function App() {
   const hub = useHub();
@@ -46,6 +47,8 @@ export function App() {
         <Setup hub={hub} state={state} onBack={() => setScreen({ name: 'home' })} />
       ) : screen.name === 'weather' && state.weather ? (
         <Forecast weather={state.weather} onBack={() => setScreen({ name: 'home' })} />
+      ) : screen.name === 'waste' && state.waste ? (
+        <WasteScreen waste={state.waste} now={now} onBack={() => setScreen({ name: 'home' })} />
       ) : room ? (
         <RoomScreen hub={hub} state={state} room={room} onBack={() => setScreen({ name: 'home' })} />
       ) : (
@@ -56,7 +59,7 @@ export function App() {
           That did not work: {hub.error}
         </div>
       )}
-      {idle && <Idle now={now} weather={state.weather} onWake={() => setLastTouch(Date.now())} />}
+      {idle && <Idle now={now} weather={state.weather} waste={state.waste} onWake={() => setLastTouch(Date.now())} />}
     </>
   );
 }

@@ -114,6 +114,22 @@ export interface Settings {
   maxVolume: number; // 0-100, enforced by the backend
 }
 
+export interface WasteAddress {
+  id: string;
+  community: string;
+  label: string; // street and number, for the screen
+}
+
+export type WasteMatch = WasteAddress;
+
+export interface Waste {
+  address: string;
+  /** Upcoming collection days, soonest first. */
+  pickups: { date: string; types: string[] }[];
+  online: boolean;
+  mock: boolean;
+}
+
 export interface HubState {
   rev: number;
   rooms: Room[];
@@ -122,6 +138,7 @@ export interface HubState {
   integrations: { lights: IntegrationStatus; audio: IntegrationStatus };
   settings: Settings;
   weather?: Weather;
+  waste?: Waste;
 }
 
 export interface FoundDevice {

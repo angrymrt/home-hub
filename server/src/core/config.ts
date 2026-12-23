@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { Place, Settings } from '../../../shared/model.ts';
+import type { Place, Settings, WasteAddress } from '../../../shared/model.ts';
 import { readJson, writeJson } from './files.ts';
 
 export interface Config {
@@ -12,6 +12,7 @@ export interface Config {
   roomOrder: string[]; // rooms not listed follow in their natural order
   speakers: { id: string; address: string; name: string }[]; // added MusicCast devices
   place?: Place; // for the weather
+  waste?: WasteAddress; // for the collection calendar
 }
 
 export const defaultConfig = (): Config => ({

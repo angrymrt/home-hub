@@ -134,3 +134,15 @@ export function tilesFor(center: { x: number; y: number }, zoom: number, width: 
 export function beaufort(speed: number): number {
   return [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118].filter((from) => speed >= from).length;
 }
+
+/** "Today", "Tomorrow" or a weekday for a "YYYY-MM-DD" date; nothing once it has passed. */
+export function dayLabel(date: string, now: Date): string | undefined {
+  const [y, m, d] = date.split('-').map(Number);
+  const days = Math.round((Date.UTC(y!, m! - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
+  if (days < 0) return undefined;
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  // A weekday name is only clear within a week.
+  const format: Intl.DateTimeFormatOptions = days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' };
+  return new Date(Date.UTC(y!, m! - 1, d, 12)).toLocaleDateString('en-GB', { ...format, timeZone: 'UTC' });
+}

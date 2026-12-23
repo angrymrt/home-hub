@@ -3,6 +3,7 @@ import type { Command, CommandResult } from '../../../shared/commands.ts';
 import type { HubState, Room, Speaker, LightGroup } from '../../../shared/model.ts';
 import type { AudioAdapter, LightsAdapter } from '../adapters/types.ts';
 import { RainRadar } from '../adapters/weather/radar.ts';
+import { WasteService } from '../adapters/waste/ximmio.ts';
 import { WeatherService } from '../adapters/weather/openMeteo.ts';
 import type { ConfigStore } from './config.ts';
 import { log } from './log.ts';
@@ -60,6 +61,7 @@ export class Hub {
   audio: AudioAdapter;
   config: ConfigStore;
   weather: WeatherService;
+  waste: WasteService;
   radar = new RainRadar();
   timeoutMs: number;
   #rev = 0;
@@ -72,12 +74,15 @@ export class Hub {
     this.timeoutMs = timeoutMs;
     this.weather = new WeatherService(() => config.current.place);
     this.weather.onChange(() => this.changed());
+    this.waste = new WasteService(() => config.current.waste);
+    this.waste.onChange(() => this.changed());
     lights.onChange(() => this.changed());
     audio.onChange(() => this.changed());
   }
 
   async start(): Promise<void> {
     void this.weather.refresh(); // never delays startup
+    void this.waste.refresh();
     // One integration failing to start must not take the other one down.
     for (const [name, adapter] of [['lights', this.lights], ['audio', this.audio]] as const) {
       await adapter.start().catch((error: Error) => log(`${name} failed to start: ${error.message}`));
@@ -128,6 +133,7 @@ export class Hub {
       integrations: { lights: this.lights.status(), audio: this.audio.status() },
       settings,
       weather: this.weather.snapshot(),
+      waste: this.waste.snapshot(),
     };
   }
 

@@ -26,6 +26,7 @@ if (demo) {
   const audio = new MockAudio();
   hub = new Hub(lights, audio, config);
   demoRoutes = mockRoutes(hub, lights, audio);
+  hub.waste.demo = true;
 } else {
   const caFile = join(dataDir, 'hue-ca.pem');
   const ca = existsSync(caFile) ? readFileSync(caFile, 'utf8') : undefined;

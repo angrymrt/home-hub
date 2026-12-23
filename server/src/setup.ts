@@ -74,6 +74,24 @@ export function setupRoutes(hub: Hub): SetupRoutes {
       void hub.weather.refresh();
       return done();
     },
+    'waste/find': (body) => {
+      const postcode = text(body.postcode, 8).replace(/\s/g, '').toUpperCase();
+      const houseNumber = Number(body.houseNumber);
+      if (!/^\d{4}[A-Z]{2}$/.test(postcode)) throw new Error('Use a postcode like 1234 AB');
+      if (!Number.isInteger(houseNumber) || houseNumber < 1 || houseNumber > 99_999) throw new Error('Enter the house number');
+      return hub.waste.find(postcode, houseNumber);
+    },
+    'waste/choose': async (body) => {
+      const community = typeof body.community === 'string' ? body.community.slice(0, 100) : '';
+      hub.config.update({ waste: { id: text(body.id, 100), community, label: text(body.label, 100) } });
+      void hub.waste.refresh();
+      return done();
+    },
+    'waste/remove': async () => {
+      hub.config.update({ waste: undefined });
+      void hub.waste.refresh();
+      return done();
+    },
     settings: async (body) => {
       const maxVolume = Number(body.maxVolume);
       if (!Number.isInteger(maxVolume) || maxVolume < 10 || maxVolume > 100) {
