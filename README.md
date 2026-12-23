@@ -88,3 +88,7 @@ To leave the full-screen panel: press Ctrl+Alt+Del and sign out, or use a keyboa
 Settings are in `data/config.json` and keys in `data/secrets.json` (demo mode uses `data/demo`) (on the installed panel: `C:\HomeHub\data`). `data/` is gitignored. Logs are `server.log` and `server-error.log` in the same folder on the panel.
 
 The server listens on `127.0.0.1` only.
+
+## License
+
+[MIT](LICENSE). Not affiliated with or endorsed by Signify (Philips Hue) or Yamaha; their names are used only to say what this works with. Weather data by [Open-Meteo](https://open-meteo.com) (CC BY 4.0), free for non-commercial use.
