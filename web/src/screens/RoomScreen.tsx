@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { HubState, LightGroup, Room, Speaker } from '../../../shared/model.ts';
+import { t } from '../i18n.ts';
 import type { Hub } from '../useHub.ts';
 import { Dimmer } from './Dimmer.tsx';
 import { VolumeBar } from './VolumeBar.tsx';
@@ -13,12 +14,12 @@ export function RoomScreen({ hub, state, room, onBack }: { hub: Hub; state: HubS
   return (
     <main className="room">
       <header>
-        <button onClick={onBack}>‹ Back</button>
+        <button onClick={onBack}>‹ {t('Back')}</button>
         <h1>{room.name}</h1>
       </header>
       <div className="columns">
         {/* Music sits beside the room's own lights, so a row of zones cannot push it off screen. */}
-        {light && <LightCard hub={hub} light={light} title="Lights" />}
+        {light && <LightCard hub={hub} light={light} title={t('Lights')} />}
         {speakers.map((speaker) => (
           <SpeakerCard key={speaker.id} hub={hub} state={state} speaker={speaker} />
         ))}
@@ -34,9 +35,9 @@ function LightCard({ hub, light, title }: { hub: Hub; light: LightGroup; title: 
   return (
     <section className={hub.failed.has(light.id) ? 'card lights failed' : 'card lights'}>
       <p className="brand">PHILIPS <strong>hue</strong></p>
-      <h2>{title} {!light.online && <em>Offline</em>}</h2>
+      <h2>{title} {!light.online && <em>{t('Offline')}</em>}</h2>
       <Dimmer hub={hub} light={light} />
-      {light.online && light.offlineLamps ? <p className="notice">⚠ {light.offlineLamps} lamp(s) offline</p> : null}
+      {light.online && light.offlineLamps ? <p className="notice">⚠ {t('{count} lamp(s) offline', { count: light.offlineLamps })}</p> : null}
       <div className="choices">
         {light.scenes.map((scene) => (
           <button
@@ -65,7 +66,7 @@ function SpeakerCard({ hub, state, speaker }: { hub: Hub; state: HubState; speak
   return (
     <section className={hub.failed.has(speaker.id) ? 'card speaker failed' : 'card speaker'}>
       <p className="brand">YAMAHA <strong>MusicCast</strong></p>
-      <h2>{speaker.name} {!speaker.online && <em>Offline</em>}</h2>
+      <h2>{speaker.name} {!speaker.online && <em>{t('Offline')}</em>}</h2>
       {speaker.power && (speaker.nowPlaying || speaker.art) && (
         <p
           className={speaker.art ? 'now-playing has-art' : 'now-playing'}
@@ -74,13 +75,13 @@ function SpeakerCard({ hub, state, speaker }: { hub: Hub; state: HubState; speak
           <b>{speaker.nowPlaying?.title ?? speaker.station}</b> {speaker.nowPlaying?.artist}
         </p>
       )}
-      {speaker.grouping && <p className="notice">Grouping… this can take a few minutes.</p>}
+      {speaker.grouping && <p className="notice">{t('Grouping… this can take a few minutes.')}</p>}
       <button
         className={speaker.power ? 'toggle on' : 'toggle'}
         disabled={!speaker.online}
         onClick={() => set({ power: !speaker.power })}
       >
-        {speaker.power ? 'On' : 'Off'}
+        {speaker.power ? t('On') : t('Off')}
       </button>
       <VolumeBar hub={hub} speaker={speaker} max={max} />
       <div className="choices">
@@ -91,13 +92,13 @@ function SpeakerCard({ hub, state, speaker }: { hub: Hub; state: HubState; speak
             disabled={!speaker.online}
             onClick={() => set({ input: input.id, power: true })}
           >
-            {input.name}
+            {t(input.name)}
           </button>
         ))}
       </div>
       {speaker.stations.length > 0 ? (
         <div className="choices">
-          <span>📻 Radio</span>
+          <span>📻 {t('Radio')}</span>
           {speaker.stations.map((station) => (
             <button
               key={station.num}
@@ -112,12 +113,12 @@ function SpeakerCard({ hub, state, speaker }: { hub: Hub; state: HubState; speak
       ) : (
         speaker.online &&
         speaker.inputs.some((i) => i.id === 'net_radio') && (
-          <p className="note">Save radio stations as presets in the MusicCast app and they show up here.</p>
+          <p className="note">{t('Save radio stations as presets in the MusicCast app and they show up here.')}</p>
         )
       )}
       {master ? (
         <div className="choices">
-          <span>Playing along with {master.name}</span>
+          <span>{t('Playing along with {name}', { name: master.name })}</span>
           <button
             onClick={() =>
               hub.send({
@@ -127,13 +128,13 @@ function SpeakerCard({ hub, state, speaker }: { hub: Hub; state: HubState; speak
               })
             }
           >
-            Stop
+            {t('Stop')}
           </button>
         </div>
       ) : (
         others.length > 0 && (
           <div className="choices">
-            <span>Also play in</span>
+            <span>{t('Also play in')}</span>
             {others.map((other) => {
               const linked = members.includes(other.id);
               return (

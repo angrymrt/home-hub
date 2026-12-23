@@ -16,7 +16,7 @@ export interface Config {
 }
 
 export const defaultConfig = (): Config => ({
-  settings: { maxVolume: 60 },
+  settings: { maxVolume: 60, language: 'en' },
   extraRooms: [],
   speakerRooms: {},
   hiddenRooms: [],
@@ -32,7 +32,9 @@ export class ConfigStore {
   /** Without a data folder the config lives in memory only (used by tests). */
   constructor(dataDir?: string, initial: Config = defaultConfig()) {
     this.#path = dataDir ? join(dataDir, 'config.json') : undefined;
-    this.current = this.#path ? { ...initial, ...readJson<Partial<Config>>(this.#path, {}) } : initial;
+    const saved = this.#path ? readJson<Partial<Config>>(this.#path, {}) : {};
+    // Merged one level deeper for settings, so one added later still gets its default.
+    this.current = { ...initial, ...saved, settings: { ...initial.settings, ...saved.settings } };
   }
 
   update(change: Partial<Config>): void {

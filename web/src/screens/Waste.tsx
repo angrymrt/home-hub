@@ -1,4 +1,5 @@
 import type { Waste } from '../../../shared/model.ts';
+import { locale, t } from '../i18n.ts';
 import { dayLabel } from '../logic.ts';
 
 const kinds: Record<string, [label: string, colour: string]> = {
@@ -22,11 +23,14 @@ const Bin = ({ colour }: { colour: string }) => (
 /** The next collection that has not passed. */
 export const nextPickup = (waste: Waste, now: Date) => waste.pickups.find((p) => dayLabel(p.date, now) !== undefined);
 
+/** "Today" and "Tomorrow" are translated; weekdays and dates already come in the language. */
+const whenText = (label: string) => (label === 'Today' ? t('Today') : label === 'Tomorrow' ? t('Tomorrow') : label);
+
 /** On the home and idle screens. The day before, it stands out as a reminder. */
 export function WasteWidget({ waste, now, onOpen }: { waste: Waste; now: Date; onOpen?: () => void }) {
   const next = nextPickup(waste, now);
   if (!next) return null;
-  const when = dayLabel(next.date, now)!;
+  const when = dayLabel(next.date, now, locale())!;
   const soon = when === 'Tomorrow';
   const Tag = onOpen ? 'button' : 'div';
   return (
@@ -35,10 +39,10 @@ export function WasteWidget({ waste, now, onOpen }: { waste: Waste; now: Date; o
         <Bin key={type} colour={kind(type)[1]} />
       ))}
       <span>
-        <b>{soon ? 'Out tonight' : when}</b>
+        <b>{soon ? t('Out tonight') : whenText(when)}</b>
         <span>
-          {next.types.map((type) => kind(type)[0]).join(' + ')}
-          {waste.mock && ' (demo)'}
+          {next.types.map((type) => t(kind(type)[0])).join(' + ')}
+          {waste.mock && ` (${t('demo')})`}
         </span>
       </span>
     </Tag>
@@ -49,27 +53,27 @@ export function WasteScreen({ waste, now, onBack }: { waste: Waste; now: Date; o
   return (
     <main className="room">
       <header>
-        <button onClick={onBack}>{'\u2039'} Back</button>
-        <h1>Waste collection</h1>
+        <button onClick={onBack}>{'\u2039'} {t('Back')}</button>
+        <h1>{t('Waste collection')}</h1>
         <span className="note">
           {waste.address}
-          {!waste.online && ' \u00b7 not updated'}
+          {!waste.online && ` \u00b7 ${t('not updated')}`}
         </span>
       </header>
       <section className="pickups">
         {waste.pickups.map((pickup) => {
-          const when = dayLabel(pickup.date, now);
+          const when = dayLabel(pickup.date, now, locale());
           if (!when) return null;
           return (
             <div className="pickup" key={pickup.date}>
-              <b>{when}</b>
+              <b>{whenText(when)}</b>
               <span className="note">
-                {new Date(`${pickup.date}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}
+                {new Date(`${pickup.date}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long' })}
               </span>
               <span className="bins">
                 {pickup.types.map((type) => (
                   <span key={type}>
-                    <Bin colour={kind(type)[1]} /> {kind(type)[0]}
+                    <Bin colour={kind(type)[1]} /> {t(kind(type)[0])}
                   </span>
                 ))}
               </span>

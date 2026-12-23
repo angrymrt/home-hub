@@ -1,5 +1,6 @@
 import type { KeyboardEvent, PointerEvent } from 'react';
 import type { LightGroup } from '../../../shared/model.ts';
+import { t } from '../i18n.ts';
 import { levelAt } from '../logic.ts';
 import type { Hub } from '../useHub.ts';
 
@@ -27,20 +28,20 @@ export function Dimmer({ hub, light }: { hub: Hub; light: LightGroup }) {
         className="dimmer-power"
         disabled={!light.online}
         aria-pressed={on}
-        aria-label={`Lights ${light.name}`}
+        aria-label={t('Lights {name}', { name: light.name })}
         onClick={() => hub.send({ type: 'lights.set', lightGroupId: light.id, on: !light.on })}
       >
-        <span title={light.offlineLamps ? `${light.offlineLamps} lamp(s) offline` : undefined}>
+        <span title={light.offlineLamps ? t('{count} lamp(s) offline', { count: light.offlineLamps }) : undefined}>
           {light.online ? `${light.brightness}%` : ''}
           {light.online && light.offlineLamps ? ' ⚠' : ''}
         </span>
-        <b>{!light.online ? 'Offline' : light.on ? 'ON' : 'OFF'}</b>
+        <b>{!light.online ? t('Offline') : light.on ? t('ON') : t('OFF')}</b>
       </button>
       <div
         className="dimmer-track"
         role="slider"
         tabIndex={light.online ? 0 : -1}
-        aria-label={`Brightness ${light.name}`}
+        aria-label={t('Brightness {name}', { name: light.name })}
         aria-orientation="vertical"
         aria-valuemin={1}
         aria-valuemax={100}

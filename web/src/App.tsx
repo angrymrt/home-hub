@@ -5,6 +5,7 @@ import { Idle } from './screens/Idle.tsx';
 import { RoomScreen } from './screens/RoomScreen.tsx';
 import { WasteScreen } from './screens/Waste.tsx';
 import { Setup } from './screens/Setup.tsx';
+import { setLanguage, t } from './i18n.ts';
 import { useHub } from './useHub.ts';
 
 const IDLE_AFTER_MS = 120_000;
@@ -37,12 +38,15 @@ export function App() {
   }, [idle]);
 
   const { state } = hub;
-  if (!state) return <main className="loading">Starting…</main>;
+  // Set before anything renders, so every screen below reads the chosen language.
+  setLanguage(state?.settings.language);
+  if (!state) return <main className="loading">{t('Starting…')}</main>;
+  document.documentElement.lang = state.settings.language;
 
   const room = screen.name === 'room' ? state.rooms.find((r) => r.id === screen.roomId) : undefined;
   return (
     <>
-      {!hub.connected && <div className="banner">Lost the connection to the panel service. Reconnecting…</div>}
+      {!hub.connected && <div className="banner">{t('Lost the connection to the panel service. Reconnecting…')}</div>}
       {screen.name === 'setup' ? (
         <Setup hub={hub} state={state} onBack={() => setScreen({ name: 'home' })} />
       ) : screen.name === 'weather' && state.weather ? (
@@ -56,7 +60,7 @@ export function App() {
       )}
       {hub.error && (
         <div className="toast" role="alert">
-          That did not work: {hub.error}
+          {t('That did not work: {error}', { error: t(hub.error) })}
         </div>
       )}
       {idle && <Idle now={now} weather={state.weather} waste={state.waste} onWake={() => setLastTouch(Date.now())} />}

@@ -92,12 +92,17 @@ export function setupRoutes(hub: Hub): SetupRoutes {
       void hub.waste.refresh();
       return done();
     },
+    language: async (body) => {
+      if (body.language !== 'en' && body.language !== 'nl') throw new Error('Invalid value');
+      hub.config.update({ settings: { ...hub.config.current.settings, language: body.language } });
+      return done();
+    },
     settings: async (body) => {
       const maxVolume = Number(body.maxVolume);
       if (!Number.isInteger(maxVolume) || maxVolume < 10 || maxVolume > 100) {
         throw new Error('Maximum volume must be between 10 and 100');
       }
-      hub.config.update({ settings: { maxVolume } });
+      hub.config.update({ settings: { ...hub.config.current.settings, maxVolume } });
       return done();
     },
   };

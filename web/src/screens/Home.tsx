@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { HubState, Room, Speaker } from '../../../shared/model.ts';
 import type { Screen } from '../App.tsx';
+import { t } from '../i18n.ts';
 import { dashboardOf, gridFor } from '../logic.ts';
 import type { Hub } from '../useHub.ts';
 import { Dimmer } from './Dimmer.tsx';
+import { CogIcon, PowerIcon } from './icons.tsx';
 import { VolumeBar } from './VolumeBar.tsx';
 import { WasteWidget } from './Waste.tsx';
 import { clock, date } from './format.ts';
@@ -12,6 +14,13 @@ import { WeatherWidget } from './WeatherWidget.tsx';
 export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now: Date; open: (s: Screen) => void }) {
   const [confirming, setConfirming] = useState(false);
   const holdTimer = useRef<number>(undefined);
+  const [hint, setHint] = useState(false);
+
+  useEffect(() => {
+    if (!hint) return;
+    const timer = window.setTimeout(() => setHint(false), 2500);
+    return () => window.clearTimeout(timer);
+  }, [hint]);
 
   useEffect(() => {
     if (!confirming) return;
@@ -21,8 +30,8 @@ export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now
 
   const cancelHold = () => window.clearTimeout(holdTimer.current);
   const all = dashboardOf(state.rooms);
-  const tiles = all.filter((t) => !t.room.small);
-  const small = all.filter((t) => t.room.small);
+  const tiles = all.filter((tile) => !tile.room.small);
+  const small = all.filter((tile) => tile.room.small);
   const grid = gridFor(tiles.length);
 
   return (
@@ -35,25 +44,31 @@ export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now
         {state.weather && <WeatherWidget weather={state.weather} onOpen={() => open({ name: 'weather' })} />}
         {state.waste && <WasteWidget waste={state.waste} now={now} onOpen={() => open({ name: 'waste' })} />}
         <button
-          className="quiet"
+          className="quiet cog"
+          aria-label={t('Setup (hold)')}
           onPointerDown={() => (holdTimer.current = window.setTimeout(() => open({ name: 'setup' }), 1000))}
           onPointerUp={cancelHold}
           onPointerLeave={cancelHold}
+          // A short tap says what to do, so the cog does not seem broken.
+          onClick={() => setHint(true)}
         >
-          Hold for setup
+          <CogIcon />
+          {hint && <span className="hint">{t('Hold to open setup')}</span>}
         </button>
         <button
           className={confirming ? 'all-off confirming' : 'all-off'}
+          aria-label={t('All off')}
           onClick={() => {
             if (confirming) hub.send({ type: 'all.off' });
             setConfirming(!confirming);
           }}
         >
-          {confirming ? 'Tap again to turn off' : 'All off'}
+          <PowerIcon />
+          {confirming && <span>{t('Tap again to turn off')}</span>}
         </button>
       </header>
       {!state.integrations.lights.online && (
-        <p className="notice">{state.integrations.lights.detail ?? 'Connecting to the lights…'}. Hold for setup.</p>
+        <p className="notice">{state.integrations.lights.detail ? t(state.integrations.lights.detail) : t('Connecting to the lights…')}. {t('Hold the cog for setup.')}</p>
       )}
       <section
         className="tiles"
@@ -84,7 +99,7 @@ function Tile({ hub, state, room, zones, open }: { hub: Hub; state: HubState; ro
   return (
     <article className={['tile', lit && 'lit', playing && 'playing', failed && 'failed'].filter(Boolean).join(' ')}>
       <button className="tile-title" onClick={open}>
-        <h2>{room.name}{room.zone && <small>Zone</small>}</h2>
+        <h2>{room.name}{room.zone && <small>{t('Zone')}</small>}</h2>
         <span aria-hidden="true">›</span>
       </button>
       <div className="tile-body">
@@ -138,7 +153,7 @@ function SmallTile({ hub, state, room, open }: { hub: Hub; state: HubState; room
           onClick={() => hub.send({ type: 'lights.set', lightGroupId: light.id, on: !light.on })}
         >
           <b>{room.name}</b>
-          <span>{!light.online ? 'Offline' : light.on ? 'ON' : 'OFF'}</span>
+          <span>{!light.online ? t('Offline') : light.on ? t('ON') : t('OFF')}</span>
         </button>
       ) : (
         <span className="small-main">
@@ -151,13 +166,13 @@ function SmallTile({ hub, state, room, open }: { hub: Hub; state: HubState; room
           className={speaker.online && speaker.power ? 'small-music on' : 'small-music'}
           disabled={!speaker.online}
           aria-pressed={speaker.online && speaker.power}
-          aria-label={`Music ${speaker.name}`}
+          aria-label={t('Music {name}', { name: speaker.name })}
           onClick={() => hub.send({ type: 'speaker.set', speakerId: speaker.id, power: !speaker.power })}
         >
           🔊
         </button>
       ))}
-      <button className="small-open" onClick={open} aria-label={`Open ${room.name}`}>
+      <button className="small-open" onClick={open} aria-label={t('Open {name}', { name: room.name })}>
         ›
       </button>
     </article>
@@ -169,15 +184,15 @@ function MusicButton({ hub, state, speaker, named }: { hub: Hub; state: HubState
   const on = speaker.online && speaker.power;
   const master = speaker.linkedTo ? state.speakers[speaker.linkedTo] : undefined;
   const source = master ?? speaker;
-  const input = source.inputs.find((i) => i.id === source.input)?.name ?? source.input;
+  const input = t(source.inputs.find((i) => i.id === source.input)?.name ?? source.input);
   const title = !speaker.online
-    ? 'Offline'
+    ? t('Offline')
     : speaker.grouping
-      ? 'Grouping…'
+      ? t('Grouping…')
       : !speaker.power
-        ? 'Off'
+        ? t('Off')
         : (source.nowPlaying?.title ?? source.station ?? input);
-  const detail = !on ? 'Tap to play' : master ? `With ${master.name}` : source.nowPlaying?.artist || input;
+  const detail = !on ? t('Tap to play') : master ? t('With {name}', { name: master.name }) : source.nowPlaying?.artist || input;
 
   return (
     <div

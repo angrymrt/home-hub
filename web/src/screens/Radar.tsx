@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { Weather } from '../../../shared/model.ts';
 import { radarArea, type RadarState, type TileLayer } from '../../../shared/radar.ts';
+import { t } from '../i18n.ts';
 import { beaufort, project, tilesFor } from '../logic.ts';
 import { clock } from './format.ts';
 
@@ -41,7 +42,7 @@ export function Radar({ weather }: { weather: Weather }) {
   if (!available) {
     return (
       <figure className="radar">
-        <p>Set your town in setup to see the rain radar.</p>
+        <p>{t('Set your town in setup to see the rain radar.')}</p>
       </figure>
     );
   }
@@ -92,7 +93,7 @@ export function Radar({ weather }: { weather: Weather }) {
         }}
       />
       <figcaption className="credits">
-        Rain: KNMI {'\u00b7'} Imagery: EOxCloudless by EOX (Copernicus Sentinel 2016 &amp; 2017) {'\u00b7'} Names: Kadaster {'\u00b7'} CC BY 4.0
+        {t('Rain: KNMI')} {'\u00b7'} {t('Imagery: EOxCloudless by EOX (Copernicus Sentinel 2016 & 2017)')} {'\u00b7'} {t('Names: Kadaster')} {'\u00b7'} CC BY 4.0
       </figcaption>
     </figure>
   );
@@ -102,7 +103,7 @@ function Timeline(props: { rain: RadarState['rain']; failed?: boolean; index: nu
   const { rain, index } = props;
   if (rain.length < 2) return (
     <div className="radar-timeline empty">
-      {props.failed ? 'The rain forecast is not available right now. Trying again.' : 'Loading rain\u2026'}
+      {props.failed ? t('The rain forecast is not available right now. Trying again.') : t('Loading rain…')}
     </div>
   );
   const start = Date.parse(rain[0]!.time);
@@ -123,13 +124,13 @@ function Timeline(props: { rain: RadarState['rain']; failed?: boolean; index: nu
 
   return (
     <div className="radar-timeline">
-      <button onClick={props.onToggle} aria-label={props.playing ? 'Pause' : 'Play'}>
+      <button onClick={props.onToggle} aria-label={props.playing ? t('Pause') : t('Play')}>
         {props.playing ? '\u275A\u275A' : '\u25B6'}
       </button>
       <div
         className="radar-graph"
         role="slider"
-        aria-label="Time"
+        aria-label={t('Time')}
         aria-valuemin={0}
         aria-valuemax={rain.length - 1}
         aria-valuenow={index}
@@ -150,11 +151,11 @@ function Timeline(props: { rain: RadarState['rain']; failed?: boolean; index: nu
         <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
           <polygon points={`0,100 ${area} 1000,100`} />
         </svg>
-        {halfHours.map((t) => (
-          <span className="tick" key={t} style={{ left: `${percent(t)}%` }}>{clock(new Date(t))}</span>
+        {halfHours.map((at) => (
+          <span className="tick" key={at} style={{ left: `${percent(at)}%` }}>{clock(new Date(at))}</span>
         ))}
         {now >= 0 && now <= 100 && (
-          <span className="now" style={{ left: `${now}%` }}>NOW</span>
+          <span className="now" style={{ left: `${now}%` }}>{t('NOW')}</span>
         )}
         <span className="cursor" style={{ left: `${percent(Date.parse(rain[index]!.time))}%` }} />
       </div>
@@ -189,12 +190,12 @@ function RadarMap({ weather, frames, shown }: { weather: Weather; frames: RadarS
   };
   const tiles = tilesFor(center, zoom, size.width, size.height);
   const layer = (name: TileLayer) =>
-    tiles.map((t) => (
+    tiles.map((tile) => (
       <img
-        key={`${name}/${zoom}/${t.x}/${t.y}`}
+        key={`${name}/${zoom}/${tile.x}/${tile.y}`}
         className="radar-tile"
-        src={`/api/radar/tile/${name}/${zoom}/${t.x}/${t.y}`}
-        style={{ left: t.left, top: t.top }}
+        src={`/api/radar/tile/${name}/${zoom}/${tile.x}/${tile.y}`}
+        style={{ left: tile.left, top: tile.top }}
         alt=""
         draggable={false}
       />
@@ -215,7 +216,7 @@ function RadarMap({ weather, frames, shown }: { weather: Weather; frames: RadarS
       className="radar-map"
       ref={box}
       role="img"
-      aria-label="Rain forecast map"
+      aria-label={t('Rain forecast map')}
       onPointerDown={(event) => {
         if ((event.target as Element).closest('button')) return;
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -234,8 +235,8 @@ function RadarMap({ weather, frames, shown }: { weather: Weather; frames: RadarS
         <path d="M12 5c-2.5 3.6-4 5.8-4 7.6a4 4 0 008 0c0-1.800-1.500-4-4-7.600z" fill="#fff" />
       </svg>
       <div className="radar-zoom">
-        <button disabled={zoom === MAX_ZOOM} onClick={() => setZoom(zoom + 1)} aria-label="Zoom in">+</button>
-        <button disabled={zoom === MIN_ZOOM} onClick={() => setZoom(zoom - 1)} aria-label="Zoom out">{'\u2212'}</button>
+        <button disabled={zoom === MAX_ZOOM} onClick={() => setZoom(zoom + 1)} aria-label={t('Zoom in')}>+</button>
+        <button disabled={zoom === MIN_ZOOM} onClick={() => setZoom(zoom - 1)} aria-label={t('Zoom out')}>{'\u2212'}</button>
       </div>
     </div>
   );

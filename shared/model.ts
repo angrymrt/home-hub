@@ -112,6 +112,7 @@ export interface Room {
 
 export interface Settings {
   maxVolume: number; // 0-100, enforced by the backend
+  language: 'en' | 'nl';
 }
 
 export interface WasteAddress {

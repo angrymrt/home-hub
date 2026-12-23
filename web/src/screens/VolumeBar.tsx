@@ -1,5 +1,6 @@
 import type { KeyboardEvent, PointerEvent } from 'react';
 import type { Speaker } from '../../../shared/model.ts';
+import { t } from '../i18n.ts';
 import { volumeAt } from '../logic.ts';
 import type { Hub } from '../useHub.ts';
 
@@ -36,7 +37,7 @@ export function VolumeBar({ hub, speaker, max }: { hub: Hub; speaker: Speaker; m
       <button
         disabled={disabled}
         aria-pressed={speaker.muted}
-        aria-label={`Mute ${speaker.name}`}
+        aria-label={t('Mute {name}', { name: speaker.name })}
         onClick={() => hub.send({ type: 'speaker.set', speakerId: speaker.id, mute: !speaker.muted })}
       >
         <SpeakerIcon muted={speaker.muted} />
@@ -45,7 +46,7 @@ export function VolumeBar({ hub, speaker, max }: { hub: Hub; speaker: Speaker; m
         className="volume-track"
         role="slider"
         tabIndex={disabled ? -1 : 0}
-        aria-label={`Volume ${speaker.name}`}
+        aria-label={t('Volume {name}', { name: speaker.name })}
         aria-valuemin={0}
         aria-valuemax={max}
         aria-valuenow={level}
@@ -61,7 +62,7 @@ export function VolumeBar({ hub, speaker, max }: { hub: Hub; speaker: Speaker; m
         onKeyDown={fromKey}
       >
         <div className="volume-fill" style={{ width: `${max ? (level / max) * 100 : 0}%` }} />
-        <span>{speaker.muted ? 'Muted' : speaker.volume}</span>
+        <span>{speaker.muted ? t('Muted') : speaker.volume}</span>
       </div>
     </div>
   );

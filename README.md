@@ -18,7 +18,7 @@ npm run dev
 
 Open <http://127.0.0.1:5173> in Edge. Press F11 for full screen. This uses demo devices.
 
-- Hold **Hold for setup** for one second to open setup.
+- Hold the **cog** for one second to open setup. The **power symbol** turns everything off.
 - The weather is demo data until you search for your town in setup. Tap it on the home screen for the next 6 hours (with wind), 5 days, and a rain radar: [KNMI](https://dataplatform.knmi.nl/dataset/radar-forecast-2-0)'s forecast for the next two hours over satellite imagery ([EOxCloudless](https://cloudless.eox.at) by [EOX](https://eox.at), contains modified Copernicus Sentinel data 2016 & 2017) with [Kadaster](https://www.pdok.nl) place names, all CC BY 4.0. Drag along the graph to move through time.
 - Setup has demo controls to take the Kitchen offline and to make the next command fail.
 
@@ -37,7 +37,7 @@ Then open <http://127.0.0.1:8787>. This talks to real devices; `npm run demo` do
 ## Connect the Hue Bridge
 
 1. Start with `npm start` (or use the installed panel).
-2. Hold **Hold for setup**, then tap **Search for bridge**. If nothing shows up (Windows Firewall can block the search), type the bridge's IP address, found in the Hue app under the bridge's settings, and tap **Check**.
+2. Hold the **cog**, then tap **Search for bridge**. If nothing shows up (Windows Firewall can block the search), type the bridge's IP address, found in the Hue app under the bridge's settings, and tap **Check**.
 3. Press the round button on the bridge, then tap **Pair**.
 
 Your Hue rooms appear as tiles, with their scenes. In setup, under **Rooms**, you choose which ones are on the dashboard and, with the arrows, in what order. **Large / Small** sets the tile size: small tiles sit in a row along the bottom with just an on/off button, and the arrow opens the room. Changes made in the Hue app show on the panel by themselves. A Hue zone whose lamps are all in one room appears as a small button on that room's tile, with its own dimmer and scenes on the room screen. A zone spanning several rooms gets its own tile, marked **Zone**. Hide any you do not want.
@@ -49,7 +49,7 @@ The key is stored in the data folder of the account that paired. The installed p
 ## Connect Yamaha MusicCast speakers
 
 1. Start with `npm start` (or use the installed panel). The speakers must be set up in the MusicCast app first.
-2. Hold **Hold for setup**, tap **Search for speakers**, then **Add** for each one. If a speaker is not found, type its IP address and tap **Check**.
+2. Hold the **cog**, tap **Search for speakers**, then **Add** for each one. If a speaker is not found, type its IP address and tap **Check**.
 3. A speaker joins the room with the same name automatically; otherwise choose its room under **Rooms**.
 
 The music card on a room tile turns the speaker on or off, has a volume bar with mute while it is on, and shows the song or station the speaker reports, Spotify Connect included, with the cover art when the speaker has it.

@@ -257,3 +257,8 @@ button.waste { background: transparent; min-height: 76px; padding: 0 12px; }
   .home header .date { font-size: 0.85rem; }
 }
 .zones button { min-width: 0; overflow-wrap: anywhere; } .tile-side { overflow-x: hidden; }
+
+.home header .quiet.cog { position: relative; width: 76px; min-height: 76px; padding: 0; display: grid; place-items: center; }
+.cog .hint { position: absolute; top: 100%; right: 0; z-index: 2; white-space: nowrap; background: var(--button); color: var(--text); padding: 10px 14px; border-radius: 12px; font-size: 0.9rem; pointer-events: none; }
+.home header .all-off { min-width: 88px; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 22px; font-size: 1.2rem; }
+.dimmer-power { padding: 0 5px 0 8px; gap: 4px; font-size: 0.9rem; } .dimmer-power b { min-width: 58px; padding: 5px 25px 5px 7px; font-size: 0.75rem; }

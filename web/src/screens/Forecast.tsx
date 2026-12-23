@@ -1,10 +1,11 @@
 import type { ForecastHour, Weather } from '../../../shared/model.ts';
+import { locale, t } from '../i18n.ts';
 import { Radar } from './Radar.tsx';
 import { describe } from './WeatherWidget.tsx';
 
 // The date has no time zone; noon UTC keeps it on the same day everywhere.
 const dayName = (date: string) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
+  new Date(`${date}T12:00:00Z`).toLocaleDateString(locale(), { weekday: 'long', timeZone: 'UTC' });
 
 const rainText = (chance: number | undefined) => (chance === undefined ? '' : `\u{1F4A7} ${Math.round(chance)}%`);
 
@@ -18,10 +19,10 @@ function Wind({ hour }: { hour: ForecastHour }) {
       {from !== undefined && (
         <>
           {/* The arrow points where the wind is going; the letters say where it comes from. */}
-          <i style={{ rotate: `${from + 180}deg` }} aria-hidden="true">{'\u2191'}</i> {compass[Math.round(from / 45) % 8]}
+          <i style={{ rotate: `${from + 180}deg` }} aria-hidden="true">{'\u2191'}</i> {t(compass[Math.round(from / 45) % 8]!)}
         </>
       )}
-      <b>{Math.round(hour.wind)}</b> km/h
+      <b>{Math.round(hour.wind)}</b> {t('km/h')}
     </span>
   );
 }
@@ -30,11 +31,11 @@ export function Forecast({ weather, onBack }: { weather: Weather; onBack: () => 
   return (
     <main className="room forecast">
       <header>
-        <button onClick={onBack}>{'\u2039'} Back</button>
+        <button onClick={onBack}>{'\u2039'} {t('Back')}</button>
         <h1>{weather.place}</h1>
         <span className="note">
-          {weather.mock && 'Demo weather. '}
-          {!weather.online && 'Not updated. '}
+          {weather.mock && `${t('Demo weather.')} `}
+          {!weather.online && `${t('Not updated.')} `}
           Open-Meteo.com
         </span>
       </header>
@@ -60,7 +61,7 @@ export function Forecast({ weather, onBack }: { weather: Weather; onBack: () => 
           const [icon, text] = describe(day.code, true);
           return (
             <div className="day" key={day.date}>
-              <b>{index === 0 ? 'Today' : dayName(day.date)}</b>
+              <b>{index === 0 ? t('Today') : dayName(day.date)}</b>
               <span className="forecast-icon" aria-hidden="true">{icon}</span>
               <span>{text}</span>
               <span className="rain">{rainText(day.rain)}</span>

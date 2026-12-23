@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { FoundDevice, HubState, WasteMatch } from '../../../shared/model.ts';
+import { t } from '../i18n.ts';
 import { dashboardOf, moveTile } from '../logic.ts';
 import { post, type Hub } from '../useHub.ts';
 
@@ -40,7 +41,7 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
   };
   const hueRooms = new Set(Object.keys(state.lights));
   // Rooms with a tile come first, in dashboard order; hidden ones and zones shown as buttons follow.
-  const tiles = dashboardOf(state.rooms).map((t) => t.room);
+  const tiles = dashboardOf(state.rooms).map((tile) => tile.room);
   // Large and small tiles are placed separately, so the arrows move within their own kind.
   const large = tiles.filter((r) => !r.small).map((r) => r.id);
   const small = tiles.filter((r) => r.small).map((r) => r.id);
@@ -52,18 +53,18 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
   return (
     <main className="room setup">
       <header>
-        <button onClick={onBack}>‹ Back</button>
-        <h1>Setup</h1>
+        <button onClick={onBack}>‹ {t('Back')}</button>
+        <h1>{t('Setup')}</h1>
       </header>
-      <p role="status">{busy ? 'Working…' : message}</p>
+      <p role="status">{busy ? t('Working…') : t(message)}</p>
       <div className="columns">
         <section className="card">
-          <h2>Hue Bridge {state.integrations.lights.mock && <em>Demo</em>}</h2>
-          <p>{state.integrations.lights.online ? 'Connected.' : (state.integrations.lights.detail ?? 'Connecting…')}</p>
+          <h2>Hue Bridge {state.integrations.lights.mock && <em>{t('Demo')}</em>}</h2>
+          <p>{state.integrations.lights.online ? t('Connected.') : state.integrations.lights.detail ? t(state.integrations.lights.detail) : t('Connecting…')}</p>
           <button disabled={busy} onClick={() => run(async () => setBridges(await call('lights/discover')))}>
-            Search for bridge
+            {t('Search for bridge')}
           </button>
-          {bridges?.length === 0 && <p>No bridge found. Type its address below.</p>}
+          {bridges?.length === 0 && <p>{t('No bridge found. Type its address below.')}</p>}
           <form
             className="row"
             onSubmit={(event) => {
@@ -71,8 +72,8 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
               void run(async () => setBridges([await call<FoundDevice>('lights/probe', { address: address.trim() })]));
             }}
           >
-            <input value={address} maxLength={15} inputMode="decimal" placeholder="Bridge IP address" onChange={(e) => setAddress(e.target.value)} />
-            <button disabled={busy || !address.trim()}>Check</button>
+            <input value={address} maxLength={15} inputMode="decimal" placeholder={t('Bridge IP address')} onChange={(e) => setAddress(e.target.value)} />
+            <button disabled={busy || !address.trim()}>{t('Check')}</button>
           </form>
           {bridges?.map((bridge) => (
             <div className="row" key={bridge.id}>
@@ -86,25 +87,25 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
                   })
                 }
               >
-                Pair
+                {t('Pair')}
               </button>
             </div>
           ))}
-          <h2>Yamaha speakers {state.integrations.audio.mock && <em>Demo</em>}</h2>
-          {!state.integrations.audio.online && <p>{state.integrations.audio.detail}</p>}
+          <h2>{t('Yamaha speakers')} {state.integrations.audio.mock && <em>{t('Demo')}</em>}</h2>
+          {!state.integrations.audio.online && <p>{t(state.integrations.audio.detail ?? '')}</p>}
           <button disabled={busy} onClick={() => run(async () => setSpeakers(await call('audio/discover')))}>
-            Search for speakers
+            {t('Search for speakers')}
           </button>
-          {speakers?.length === 0 && <p>No speakers found. Type an address below.</p>}
+          {speakers?.length === 0 && <p>{t('No speakers found. Type an address below.')}</p>}
           {speakers?.map((found) => (
             <div className="row" key={found.id}>
               <span className="name">{found.name} ({found.address})</span>
               {!state.integrations.audio.mock &&
                 (found.added || Object.keys(state.speakers).some((id) => id.startsWith(`${found.id}:`)) ? (
-                  <span>Added</span>
+                  <span>{t('Added')}</span>
                 ) : (
                   <button disabled={busy} onClick={() => run(async () => void (await call('audio/add', { deviceId: found.id })))}>
-                    Add
+                    {t('Add')}
                   </button>
                 ))}
             </div>
@@ -116,41 +117,41 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
               void run(async () => setSpeakers([await call<FoundDevice>('audio/probe', { address: speakerAddress.trim() })]));
             }}
           >
-            <input value={speakerAddress} maxLength={15} inputMode="decimal" placeholder="Speaker IP address" onChange={(e) => setSpeakerAddress(e.target.value)} />
-            <button disabled={busy || !speakerAddress.trim()}>Check</button>
+            <input value={speakerAddress} maxLength={15} inputMode="decimal" placeholder={t('Speaker IP address')} onChange={(e) => setSpeakerAddress(e.target.value)} />
+            <button disabled={busy || !speakerAddress.trim()}>{t('Check')}</button>
           </form>
           {!state.integrations.audio.mock &&
             Object.values(state.speakers)
               .filter((speaker) => speaker.id.endsWith(':main'))
               .map((speaker) => (
                 <div className="row" key={speaker.id}>
-                  <span className="name">{speaker.name}{!speaker.online && ' (offline)'}</span>
+                  <span className="name">{speaker.name}{!speaker.online && ` (${t('offline')})`}</span>
                   <button disabled={busy} onClick={() => run(async () => void (await call('audio/remove', { deviceId: speaker.id.split(':')[0] })))}>
-                    Remove
+                    {t('Remove')}
                   </button>
                 </div>
               ))}
         </section>
 
         <section className="card rooms">
-          <h2>Rooms</h2>
+          <h2>{t('Rooms')}</h2>
           {listed.length > 0 && (
-            <p className="note">Arrows change the order on the dashboard; Large or Small sets the tile size. "All off" still includes hidden rooms.</p>
+            <p className="note">{t('Arrows change the order on the dashboard; Large or Small sets the tile size. "All off" still includes hidden rooms.')}</p>
           )}
           {listed.map((room) => {
             const kind = room.small ? small : large;
             const place = kind.indexOf(room.id);
             return (
               <div className="room-row" key={room.id}>
-                <span className="name">{room.name}{room.zone && ' (zone)'}</span>
+                <span className="name">{room.name}{room.zone && ` (${t('zone')})`}</span>
                 {place >= 0 && (
                   <>
-                    <button disabled={busy || place === 0} onClick={() => move(room.id, kind, -1)} aria-label={`Move ${room.name} up`}>▲</button>
-                    <button disabled={busy || place === kind.length - 1} onClick={() => move(room.id, kind, 1)} aria-label={`Move ${room.name} down`}>▼</button>
+                    <button disabled={busy || place === 0} onClick={() => move(room.id, kind, -1)} aria-label={t('Move {name} up', { name: room.name })}>▲</button>
+                    <button disabled={busy || place === kind.length - 1} onClick={() => move(room.id, kind, 1)} aria-label={t('Move {name} down', { name: room.name })}>▼</button>
                     <button
                       onClick={() => run(async () => void (await call('rooms/size', { roomId: room.id, small: !room.small })))}
                     >
-                      {room.small ? 'Small' : 'Large'}
+                      {room.small ? t('Small') : t('Large')}
                     </button>
                   </>
                 )}
@@ -159,14 +160,14 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
                   aria-pressed={!room.hidden}
                   onClick={() => run(async () => void (await call('rooms/visibility', { roomId: room.id, hidden: !room.hidden })))}
                 >
-                  {room.hidden ? 'Hidden' : 'Shown'}
+                  {room.hidden ? t('Hidden') : t('Shown')}
                 </button>
               </div>
             );
           })}
           {Object.values(state.speakers).map((speaker) => (
             <label className="row" key={speaker.id}>
-              {speaker.name} speaker is in
+              {t('{name} speaker is in', { name: speaker.name })}
               <select
                 value={state.rooms.find((r) => r.speakerIds.includes(speaker.id))?.id ?? ''}
                 onChange={(e) =>
@@ -182,40 +183,53 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
           {state.rooms.filter((r) => r.id.startsWith('extra-') && !hueRooms.has(r.id)).map((room) => (
             <div className="row" key={room.id}>
               <span>{room.name}</span>
-              <button onClick={() => run(async () => void (await call('rooms/remove', { roomId: room.id })))}>Remove</button>
+              <button onClick={() => run(async () => void (await call('rooms/remove', { roomId: room.id })))}>{t('Remove')}</button>
             </div>
           ))}
           <form className="row" onSubmit={addRoom}>
-            <input value={roomName} maxLength={40} placeholder="New room without lights" onChange={(e) => setRoomName(e.target.value)} />
-            <button disabled={!roomName.trim()}>Add</button>
+            <input value={roomName} maxLength={40} placeholder={t('New room without lights')} onChange={(e) => setRoomName(e.target.value)} />
+            <button disabled={!roomName.trim()}>{t('Add')}</button>
           </form>
         </section>
 
         <section className="card">
-          <h2>Limits</h2>
+          <h2>{t('Language')}</h2>
+          <div className="choices">
+            {(['en', 'nl'] as const).map((language) => (
+              <button
+                key={language}
+                className={state.settings.language === language ? 'on' : ''}
+                aria-pressed={state.settings.language === language}
+                onClick={() => run(async () => void (await call('language', { language })))}
+              >
+                {language === 'en' ? 'English' : 'Nederlands'}
+              </button>
+            ))}
+          </div>
+          <h2>{t('Limits')}</h2>
           <label className="row">
-            Loudest volume
+            {t('Loudest volume')}
             <input type="number" min={10} max={100} value={settings.maxVolume} onChange={(e) => setSettings({ ...settings, maxVolume: Number(e.target.value) })} />
           </label>
-          <button disabled={busy} onClick={() => run(async () => { await call('settings', settings); setMessage('Saved.'); })}>
-            Save
+          <button disabled={busy} onClick={() => run(async () => { await call('settings', settings); setMessage(t('Saved.')); })}>
+            {t('Save')}
           </button>
           {state.integrations.lights.mock && (
             <>
-              <h2>Demo controls</h2>
-              <button onClick={() => run(async () => { await call('mock/toggle-offline'); setMessage('Kitchen switched between online and offline.'); })}>
-                Kitchen offline / online
+              <h2>{t('Demo controls')}</h2>
+              <button onClick={() => run(async () => { await call('mock/toggle-offline'); setMessage(t('Kitchen switched between online and offline.')); })}>
+                {t('Kitchen offline / online')}
               </button>
-              <button onClick={() => run(async () => { await call('mock/fail-next'); setMessage('The next command will fail.'); })}>
-                Make next command fail
+              <button onClick={() => run(async () => { await call('mock/fail-next'); setMessage(t('The next command will fail.')); })}>
+                {t('Make next command fail')}
               </button>
             </>
           )}
         </section>
 
         <section className="card">
-          <h2>Weather</h2>
-          <p>{state.weather && !state.weather.mock ? `Showing ${state.weather.place}.` : 'Showing demo weather.'}</p>
+          <h2>{t('Weather')}</h2>
+          <p>{state.weather && !state.weather.mock ? t('Showing {name}.', { name: state.weather.place }) : t('Showing demo weather.')}</p>
           <form
             className="row"
             onSubmit={(event) => {
@@ -223,10 +237,10 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
               void run(async () => setPlaces(await call('weather/search', { name: town })));
             }}
           >
-            <input value={town} maxLength={60} placeholder="Your town" onChange={(e) => setTown(e.target.value)} />
-            <button disabled={busy || town.trim().length < 2}>Search</button>
+            <input value={town} maxLength={60} placeholder={t('Your town')} onChange={(e) => setTown(e.target.value)} />
+            <button disabled={busy || town.trim().length < 2}>{t('Search')}</button>
           </form>
-          {places?.length === 0 && <p>No town found.</p>}
+          {places?.length === 0 && <p>{t('No town found.')}</p>}
           {places?.map((place) => (
             <button
               key={`${place.latitude},${place.longitude}`}
@@ -234,19 +248,19 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
                 run(async () => {
                   await call('weather/choose', place);
                   setPlaces(undefined);
-                  setMessage(`Weather set to ${place.name}.`);
+                  setMessage(t('Weather set to {name}.', { name: place.name }));
                 })
               }
             >
               {place.name}, {place.region}
             </button>
           ))}
-          <p className="note">Weather data by Open-Meteo.com (CC BY 4.0). Town search based on GeoNames.</p>
+          <p className="note">{t('Weather data by Open-Meteo.com (CC BY 4.0). Town search based on GeoNames.')}</p>
         </section>
 
         <section className="card">
-          <h2>Waste collection</h2>
-          <p>{state.waste && !state.waste.mock ? `Showing ${state.waste.address}.` : 'Almere: enter your address.'}</p>
+          <h2>{t('Waste collection')}</h2>
+          <p>{state.waste && !state.waste.mock ? t('Showing {name}.', { name: state.waste.address }) : t('Almere: enter your address.')}</p>
           <form
             className="row"
             onSubmit={(event) => {
@@ -254,11 +268,11 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
               void run(async () => setHomes(await call('waste/find', { postcode, houseNumber: Number(houseNumber) })));
             }}
           >
-            <input value={postcode} maxLength={7} placeholder="Postcode" onChange={(e) => setPostcode(e.target.value)} />
-            <input value={houseNumber} maxLength={5} inputMode="numeric" placeholder="Number" onChange={(e) => setHouseNumber(e.target.value)} />
-            <button disabled={busy || !postcode.trim() || !houseNumber.trim()}>Find</button>
+            <input value={postcode} maxLength={7} placeholder={t('Postcode')} onChange={(e) => setPostcode(e.target.value)} />
+            <input value={houseNumber} maxLength={5} inputMode="numeric" placeholder={t('Number')} onChange={(e) => setHouseNumber(e.target.value)} />
+            <button disabled={busy || !postcode.trim() || !houseNumber.trim()}>{t('Find')}</button>
           </form>
-          {homes?.length === 0 && <p>No address found.</p>}
+          {homes?.length === 0 && <p>{t('No address found.')}</p>}
           {homes?.map((home) => (
             <button
               key={home.id}
@@ -268,7 +282,7 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
                   setHomes(undefined);
                   setPostcode('');
                   setHouseNumber('');
-                  setMessage(`Waste calendar set to ${home.label}.`);
+                  setMessage(t('Waste calendar set to {name}.', { name: home.label }));
                 })
               }
             >
@@ -276,11 +290,11 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
             </button>
           ))}
           {state.waste && !state.waste.mock && (
-            <button onClick={() => run(async () => void (await call('waste/remove')))}>Remove address</button>
+            <button onClick={() => run(async () => void (await call('waste/remove')))}>{t('Remove address')}</button>
           )}
         </section>
       </div>
-      {!hub.connected && <p>Offline</p>}
+      {!hub.connected && <p>{t('Offline')}</p>}
     </main>
   );
 }

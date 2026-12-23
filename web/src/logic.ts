@@ -136,7 +136,7 @@ export function beaufort(speed: number): number {
 }
 
 /** "Today", "Tomorrow" or a weekday for a "YYYY-MM-DD" date; nothing once it has passed. */
-export function dayLabel(date: string, now: Date): string | undefined {
+export function dayLabel(date: string, now: Date, locale = 'en-GB'): string | undefined {
   const [y, m, d] = date.split('-').map(Number);
   const days = Math.round((Date.UTC(y!, m! - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
   if (days < 0) return undefined;
@@ -144,5 +144,5 @@ export function dayLabel(date: string, now: Date): string | undefined {
   if (days === 1) return 'Tomorrow';
   // A weekday name is only clear within a week.
   const format: Intl.DateTimeFormatOptions = days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' };
-  return new Date(Date.UTC(y!, m! - 1, d, 12)).toLocaleDateString('en-GB', { ...format, timeZone: 'UTC' });
+  return new Date(Date.UTC(y!, m! - 1, d, 12)).toLocaleDateString(locale, { ...format, timeZone: 'UTC' });
 }
