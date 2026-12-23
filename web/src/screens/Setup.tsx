@@ -129,7 +129,7 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
               ))}
         </section>
 
-        <section className="card">
+        <section className="card rooms">
           <h2>Rooms</h2>
           {listed.length > 0 && (
             <p className="note">Arrows change the order on the dashboard; Large or Small sets the tile size. "All off" still includes hidden rooms.</p>
@@ -138,7 +138,7 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
             const kind = room.small ? small : large;
             const place = kind.indexOf(room.id);
             return (
-              <div className="row" key={room.id}>
+              <div className="room-row" key={room.id}>
                 <span className="name">{room.name}{room.zone && ' (zone)'}</span>
                 {place >= 0 && (
                   <>
@@ -152,7 +152,7 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
                   </>
                 )}
                 <button
-                  className={room.hidden ? '' : 'on'}
+                  className={room.hidden ? 'visibility' : 'visibility on'}
                   aria-pressed={!room.hidden}
                   onClick={() => run(async () => void (await call('rooms/visibility', { roomId: room.id, hidden: !room.hidden })))}
                 >

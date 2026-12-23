@@ -78,7 +78,17 @@ header { display: flex; align-items: center; gap: 20px; }
 .small-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .small-music, .small-open { flex: none; min-width: 56px; padding: 0 12px; }
 .small-music.on { background: var(--music); color: #fff; }
-.setup .columns { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+/* Rooms needs the most width: it gets its own column, the other cards stack beside it. */
+.setup .columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); grid-template-rows: auto auto 1fr; }
+.setup .card.rooms { grid-column: 2; grid-row: 1 / span 3; }
+.room-row { display: grid; grid-template-columns: minmax(0, 1fr) 56px 56px 88px 96px; align-items: center; gap: 8px; }
+.room-row .name { overflow-wrap: anywhere; }
+.room-row button { padding: 0 4px; }
+.room-row .visibility { grid-column: 5; }
+@media (max-width: 860px) {
+  .setup .columns { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .setup .card.rooms { grid-column: auto; grid-row: auto; }
+}
 .tile-title { flex: none; min-height: 48px; background: transparent; display: flex; justify-content: space-between; align-items: center; padding: 0 4px; text-align: left; }
 .tile-title h2 { font-size: 1.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-title small { display: inline-block; margin-left: 10px; font-size: 0.8rem; font-weight: 400; color: var(--muted); }
