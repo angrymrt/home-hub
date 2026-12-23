@@ -66,7 +66,8 @@ it('keeps the known events when a feed fails, and never exposes its address', as
 
 it('says which wrong Google address was pasted', () => {
   const google = 'https://calendar.google.com/calendar';
-  assert.match(wrongGoogleAddress(`${google}/ical/a%40b.com/public/basic.ics`)!, /public address/);
+  // Holiday calendars only have a public address.
+  assert.equal(wrongGoogleAddress(`${google}/ical/nl.dutch%23holiday%40group.v.calendar.google.com/public/basic.ics`), undefined);
   assert.match(wrongGoogleAddress(`${google}/embed?src=a%40b.com`)!, /embed link/);
   assert.match(wrongGoogleAddress(`${google}/u/0?cid=abc`)!, /Calendar itself/);
   assert.match(wrongGoogleAddress('https://apidata.googleusercontent.com/caldav/v2/x/events')!, /CalDAV/);

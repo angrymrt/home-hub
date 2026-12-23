@@ -26,15 +26,17 @@ export function feedUrl(input: string): string {
   return url.href;
 }
 
-/** Google shows several look-alike addresses; only the secret iCal one works. Says which was pasted. */
+/**
+ * Google shows several look-alike addresses. Says which unusable one was pasted. Public iCal
+ * addresses are fine: holiday calendars have only those.
+ */
 export function wrongGoogleAddress(url: string): string | undefined {
   const { hostname, pathname } = new URL(url);
   if (hostname === 'apidata.googleusercontent.com') return 'That is the CalDAV address. Copy the "Secret address in iCal format" instead.';
   if (hostname !== 'calendar.google.com') return undefined;
   if (pathname.includes('/embed')) return 'That is the embed link. Copy the "Secret address in iCal format" instead.';
-  if (/\/public\/[^/]+\.ics$/.test(pathname)) return 'That is the public address. Copy the "Secret address in iCal format" instead.';
-  if (!/\/private-[^/]+\/[^/]+\.ics$/.test(pathname)) {
-    return 'That is a link to Google Calendar itself. The secret address contains "private-" and ends in ".ics".';
+  if (!/\/(public|private-[^/]+)\/[^/]+\.ics$/.test(pathname)) {
+    return 'That is a link to Google Calendar itself. The iCal address ends in ".ics".';
   }
   return undefined;
 }
@@ -104,6 +106,10 @@ export class CalendarService {
     const response = await this.#fetch(feed.url, { redirect: 'error', signal: AbortSignal.timeout(20_000) });
     if (response.status === 401 || response.status === 403) {
       throw new Error('That address asks you to sign in, so it is not the secret iCal address.');
+    }
+    // The public address of a calendar that is not public also ends up here.
+    if (response.status === 404 && feed.url.includes('/public/')) {
+      throw new Error('That calendar is not public. For your own calendar, copy the "Secret address in iCal format".');
     }
     if (response.status === 404) throw new Error('No calendar at that address. Copy all of it, and check it was not reset.');
     if (!response.ok) throw new Error(`The calendar address answered ${response.status}`);

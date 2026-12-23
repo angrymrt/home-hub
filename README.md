@@ -62,7 +62,7 @@ Speakers report changes over UDP (port 41100). If Windows Firewall asks about No
 
 ## Calendar
 
-In setup, under **Calendar**, add one or more calendars with a name, a colour and their private iCal address. For Google Calendar, on a computer: Settings, pick the calendar, **Integrate calendar**, copy the **Secret address in iCal format** ([help](https://support.google.com/calendar/answer/37648)). Anyone with that address can read the calendar, so it is kept in `data/secrets.json`; you can reset it in Google at any time. The panel only reads, and checks every 10 minutes.
+In setup, under **Calendar**, add one or more calendars with a name, a colour and their private iCal address. For Google Calendar, on a computer: Settings, pick the calendar, **Integrate calendar**, copy the **Secret address in iCal format** ([help](https://support.google.com/calendar/answer/37648)). Anyone with that address can read the calendar, so it is kept in `data/secrets.json`; you can reset it in Google at any time. Public calendars work too, with their public iCal address; Dutch holidays are at `https://calendar.google.com/calendar/ical/nl.dutch%23holiday%40group.v.calendar.google.com/public/basic.ics`. The panel only reads, and checks every 10 minutes.
 
 The dashboard gets a calendar tile with the next events and your waste collection days. **More** shows the coming weeks. Order, size and visibility are set under **Rooms**.
 

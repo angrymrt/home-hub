@@ -115,9 +115,9 @@ const nl: Record<string, string> = {
   'Hide': 'Verbergen',
   'That is the CalDAV address. Copy the "Secret address in iCal format" instead.': 'Dat is het CalDAV-adres. Kopieer het "Geheime adres in iCal-indeling".',
   'That is the embed link. Copy the "Secret address in iCal format" instead.': 'Dat is de insluitlink. Kopieer het "Geheime adres in iCal-indeling".',
-  'That is the public address. Copy the "Secret address in iCal format" instead.': 'Dat is het openbare adres. Kopieer het "Geheime adres in iCal-indeling".',
-  'That is a link to Google Calendar itself. The secret address contains "private-" and ends in ".ics".':
-    'Dat is een link naar Google Agenda zelf. Het geheime adres bevat "private-" en eindigt op ".ics".',
+  'That is a link to Google Calendar itself. The iCal address ends in ".ics".': 'Dat is een link naar Google Agenda zelf. Het iCal-adres eindigt op ".ics".',
+  'That calendar is not public. For your own calendar, copy the "Secret address in iCal format".':
+    'Die agenda is niet openbaar. Kopieer voor je eigen agenda het "Geheime adres in iCal-indeling".',
   'That address asks you to sign in, so it is not the secret iCal address.': 'Dat adres vraagt om in te loggen, dus het is niet het geheime iCal-adres.',
   'No calendar at that address. Copy all of it, and check it was not reset.': 'Geen agenda op dat adres. Kopieer het helemaal en controleer of het niet opnieuw is ingesteld.',
   'Name, for example Family': 'Naam, bijvoorbeeld Gezin',
