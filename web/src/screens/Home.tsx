@@ -2,25 +2,41 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { HubState, Room, Speaker } from '../../../shared/model.ts';
 import type { Screen } from '../App.tsx';
 import { t } from '../i18n.ts';
-import { dashboardOf, gridFor } from '../logic.ts';
-import type { Hub } from '../useHub.ts';
+import { dashboardOf } from '../logic.ts';
+import { post, type Hub } from '../useHub.ts';
 import { Dimmer } from './Dimmer.tsx';
 import { CalendarTile } from './Agenda.tsx';
-import { CogIcon, PowerIcon } from './icons.tsx';
+import { CogIcon, PencilIcon, PowerIcon } from './icons.tsx';
+import { AddTiles, arranged, layoutOf, TileGrid, type Layout } from './EditTiles.tsx';
 import { SunTile } from './SunCycle.tsx';
 import { VolumeBar } from './VolumeBar.tsx';
 import { WasteWidget } from './Waste.tsx';
 import { clock, date } from './format.ts';
 import { WeatherWidget } from './WeatherWidget.tsx';
 
-export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now: Date; open: (s: Screen) => void }) {
+type HomeProps = { hub: Hub; state: HubState; now: Date; idle: boolean; open: (s: Screen) => void };
+
+export function Home({ hub, state, now, idle, open }: HomeProps) {
   const [confirming, setConfirming] = useState(false);
   const holdTimer = useRef<number>(undefined);
-  const [hint, setHint] = useState(false);
+  const [hint, setHint] = useState<'setup' | 'edit'>();
+  const [draft, setDraft] = useState<Layout>(); // set while editing the tiles
+  const [adding, setAdding] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+
+  const stopEditing = () => {
+    setDraft(undefined);
+    setAdding(false);
+    setSaveFailed(false);
+  };
+  // Walking away leaves the dashboard as it was.
+  useEffect(() => {
+    if (idle) stopEditing();
+  }, [idle]);
 
   useEffect(() => {
     if (!hint) return;
-    const timer = window.setTimeout(() => setHint(false), 2500);
+    const timer = window.setTimeout(() => setHint(undefined), 2500);
     return () => window.clearTimeout(timer);
   }, [hint]);
 
@@ -31,14 +47,47 @@ export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now
   }, [confirming]);
 
   const cancelHold = () => window.clearTimeout(holdTimer.current);
-  const all = dashboardOf(state.rooms);
-  const tiles = all.filter((tile) => !tile.room.small);
-  const small = all.filter((tile) => tile.room.small);
-  const grid = gridFor(tiles.length);
+  // Held for a second, so a child's tap does not open it.
+  const hold = (action: () => void) => ({
+    onPointerDown: () => (holdTimer.current = window.setTimeout(action, 1000)),
+    onPointerUp: cancelHold,
+    onPointerLeave: cancelHold,
+  });
+  const rooms = draft ? arranged(state.rooms, draft) : state.rooms;
+  const tiles = dashboardOf(rooms);
+
+  const save = () =>
+    post('/api/setup/layout', draft)
+      .then(stopEditing)
+      .catch(() => setSaveFailed(true));
+
+  const tileFor = (room: Room, zones: Room[]) => {
+    const small = room.size.h === 1;
+    const openRoom = () => open({ name: 'room', roomId: room.id });
+    if (room.sun) return <SunTile days={state.weather?.days ?? []} now={now} small={small} />;
+    if (room.calendar) {
+      return (
+        <CalendarTile state={state} now={now} small={small} open={() => open({ name: 'calendar' })} openWaste={() => open({ name: 'waste' })} />
+      );
+    }
+    return small ? <SmallTile hub={hub} state={state} room={room} open={openRoom} /> : <Tile hub={hub} state={state} room={room} zones={zones} open={openRoom} />;
+  };
 
   return (
     <main className="home">
       <header>
+        {draft ? (
+          <>
+            <div>
+              <h1>{t('Edit tiles')}</h1>
+              <span className="date">{saveFailed ? t('Saving did not work. Try again.') : t('Drag a tile to move it, or its corner to resize it.')}</span>
+            </div>
+            <button onClick={() => setAdding(true)}>+ {t('Add tile')}</button>
+            <button onClick={stopEditing}>{t('Cancel')}</button>
+            <button className="on" onClick={save}>{t('Done')}</button>
+          </>
+        ) : (
+          <>
         <div>
           <span className="time">{clock(now)}</span>
           <span className="date">{date(now)}</span>
@@ -48,17 +97,14 @@ export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now
         {state.waste && (state.settings.wasteIn !== 'calendar' || !state.calendar) && (
           <WasteWidget waste={state.waste} now={now} onOpen={() => open({ name: 'waste' })} />
         )}
-        <button
-          className="quiet cog"
-          aria-label={t('Setup (hold)')}
-          onPointerDown={() => (holdTimer.current = window.setTimeout(() => open({ name: 'setup' }), 1000))}
-          onPointerUp={cancelHold}
-          onPointerLeave={cancelHold}
-          // A short tap says what to do, so the cog does not seem broken.
-          onClick={() => setHint(true)}
-        >
+        <button className="quiet cog" aria-label={t('Edit tiles')} {...hold(() => setDraft(layoutOf(state.rooms)))} onClick={() => setHint('edit')}>
+          <PencilIcon />
+          {hint === 'edit' && <span className="hint">{t('Hold to edit the tiles')}</span>}
+        </button>
+        {/* A short tap says what to do, so the button does not seem broken. */}
+        <button className="quiet cog" aria-label={t('Setup (hold)')} {...hold(() => open({ name: 'setup' }))} onClick={() => setHint('setup')}>
           <CogIcon />
-          {hint && <span className="hint">{t('Hold to open setup')}</span>}
+          {hint === 'setup' && <span className="hint">{t('Hold to open setup')}</span>}
         </button>
         <button
           className={confirming ? 'all-off confirming' : 'all-off'}
@@ -71,37 +117,16 @@ export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now
           <PowerIcon />
           {confirming && <span>{t('Tap again to turn off')}</span>}
         </button>
+          </>
+        )}
       </header>
       {!state.integrations.lights.online && (
         <p className="notice">{state.integrations.lights.detail ? t(state.integrations.lights.detail) : t('Connecting to the lights…')}. {t('Hold the cog for setup.')}</p>
       )}
-      <section
-        className="tiles"
-        style={{ gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${grid.rows}, minmax(0, 1fr))` }}
-      >
-        {tiles.map(({ room, zones }) =>
-          room.sun ? (
-            <SunTile key={room.id} days={state.weather?.days ?? []} now={now} />
-          ) : room.calendar ? (
-            <CalendarTile key={room.id} state={state} now={now} open={() => open({ name: 'calendar' })} openWaste={() => open({ name: 'waste' })} />
-          ) : (
-          <Tile key={room.id} hub={hub} state={state} room={room} zones={zones} open={() => open({ name: 'room', roomId: room.id })} />
-          ),
-        )}
-      </section>
-      {small.length > 0 && (
-        <section className="small-tiles">
-          {small.map(({ room }) =>
-            room.sun ? (
-              <SunTile key={room.id} days={state.weather?.days ?? []} now={now} small />
-            ) : room.calendar ? (
-              <CalendarTile key={room.id} state={state} now={now} small open={() => open({ name: 'calendar' })} openWaste={() => open({ name: 'waste' })} />
-            ) : (
-              <SmallTile key={room.id} hub={hub} state={state} room={room} open={() => open({ name: 'room', roomId: room.id })} />
-            ),
-          )}
-        </section>
-      )}
+      <TileGrid tiles={tiles} layout={draft} onChange={setDraft}>
+        {({ room, zones }) => tileFor(room, zones)}
+      </TileGrid>
+      {adding && draft && <AddTiles rooms={rooms} layout={draft} onChange={setDraft} onClose={() => setAdding(false)} />}
     </main>
   );
 }

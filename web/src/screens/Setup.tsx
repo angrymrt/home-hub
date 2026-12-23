@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react';
 import type { FoundDevice, HubState, WasteMatch } from '../../../shared/model.ts';
 import { t } from '../i18n.ts';
 import { PencilIcon, TrashIcon } from './icons.tsx';
-import { dashboardOf, moveTile } from '../logic.ts';
 import { post, type Hub } from '../useHub.ts';
 
 const colours = ['#4f8cff', '#ff7aa2', '#3ecf8e', '#f5b13d', '#a57cf0', '#ff6b4a'];
@@ -54,16 +53,6 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
     });
   };
   const hueRooms = new Set(Object.keys(state.lights));
-  // Rooms with a tile come first, in dashboard order; hidden ones and zones shown as buttons follow.
-  const tiles = dashboardOf(state.rooms).map((tile) => tile.room);
-  // Large and small tiles are placed separately, so the arrows move within their own kind.
-  const large = tiles.filter((r) => !r.small).map((r) => r.id);
-  const small = tiles.filter((r) => r.small).map((r) => r.id);
-  const position = (id: string) => (large.includes(id) ? large.indexOf(id) : small.includes(id) ? large.length + small.indexOf(id) : Infinity);
-  const listed = [...state.rooms].sort((a, b) => position(a.id) - position(b.id) || 0);
-  const move = (id: string, kind: string[], step: -1 | 1) =>
-    run(async () => void (await call('rooms/order', { ids: moveTile(state.rooms.map((r) => r.id), kind, id, step) })));
-
   return (
     <main className="room setup">
       <header>
@@ -149,36 +138,7 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
 
         <section className="card rooms">
           <h2>{t('Rooms')}</h2>
-          {listed.length > 0 && (
-            <p className="note">{t('Arrows change the order on the dashboard; Large or Small sets the tile size. "All off" still includes hidden rooms.')}</p>
-          )}
-          {listed.map((room) => {
-            const kind = room.small ? small : large;
-            const place = kind.indexOf(room.id);
-            return (
-              <div className="room-row" key={room.id}>
-                <span className="name">{room.calendar ? t('Calendar') : room.sun ? t('Sun') : room.name}{room.zone && ` (${t('zone')})`}</span>
-                {place >= 0 && (
-                  <>
-                    <button disabled={busy || place === 0} onClick={() => move(room.id, kind, -1)} aria-label={t('Move {name} up', { name: room.name })}>▲</button>
-                    <button disabled={busy || place === kind.length - 1} onClick={() => move(room.id, kind, 1)} aria-label={t('Move {name} down', { name: room.name })}>▼</button>
-                    <button
-                      onClick={() => run(async () => void (await call('rooms/size', { roomId: room.id, small: !room.small })))}
-                    >
-                      {room.small ? t('Small') : t('Large')}
-                    </button>
-                  </>
-                )}
-                <button
-                  className={room.hidden ? 'visibility' : 'visibility on'}
-                  aria-pressed={!room.hidden}
-                  onClick={() => run(async () => void (await call('rooms/visibility', { roomId: room.id, hidden: !room.hidden })))}
-                >
-                  {room.hidden ? t('Hidden') : t('Shown')}
-                </button>
-              </div>
-            );
-          })}
+          <p className="note">{t('Arrange the tiles on the dashboard itself: hold the pencil.')}</p>
           {Object.values(state.speakers).map((speaker) => (
             <label className="row" key={speaker.id}>
               {t('{name} speaker is in', { name: speaker.name })}

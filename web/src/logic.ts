@@ -20,12 +20,6 @@ export function targetsOf(c: Command): string[] {
   }
 }
 
-/** Columns and rows that make this many tiles fill the screen without scrolling. */
-export function gridFor(tiles: number): { columns: number; rows: number } {
-  const columns = tiles <= 3 ? Math.max(1, tiles) : tiles === 4 ? 2 : tiles <= 6 ? 3 : tiles <= 8 ? 4 : Math.ceil(Math.sqrt(tiles * 1.5));
-  return { columns, rows: Math.max(1, Math.ceil(tiles / columns)) };
-}
-
 /** Brightness for a touch at height y on a vertical bar: bottom is 1, top is 100. */
 export function levelAt(y: number, top: number, height: number): number {
   return Math.min(100, Math.max(1, Math.round(((top + height - y) / height) * 100)));
@@ -93,13 +87,6 @@ export function dashboardOf(rooms: Room[]): { room: Room; zones: Room[] }[] {
   return shown
     .filter((r) => !shown.some((parent) => holds(parent, r)))
     .map((room) => ({ room, zones: shown.filter((zone) => holds(room, zone)) }));
-}
-
-/** Swaps a tile with the tile before (-1) or after (+1) it, returning the new order of all rooms. */
-export function moveTile(all: string[], tiles: string[], id: string, step: -1 | 1): string[] {
-  const other = tiles[tiles.indexOf(id) + step];
-  if (!tiles.includes(id) || other === undefined) return all;
-  return all.map((current) => (current === id ? other : current === other ? id : current));
 }
 
 /** Volume for a touch at position x on a horizontal bar: left is silent, right is the loudest allowed. */
@@ -212,4 +199,18 @@ export function sunState(days: { date: string; sunrise?: string; sunset?: string
   const sinceSet = (current - set + 1440) % 1440;
   const length = (rise - set + 1440) % 1440;
   return { isDay: false, progress: Math.min(1, sinceSet / length), from: day.sunset, to, tomorrow };
+}
+
+/** Takes an id out of a list and puts it where another one is. */
+export function moveTo(order: string[], id: string, target: string): string[] {
+  const to = order.indexOf(target);
+  if (to < 0 || id === target) return order;
+  const rest = order.filter((o) => o !== id);
+  return [...rest.slice(0, to), id, ...rest.slice(to)];
+}
+
+/** The tile size for a corner dragged this many columns and rows from the tile's top left. */
+export function sizeFor(columns: number, rows: number): { w: number; h: number } {
+  const clamp = (value: number, max: number) => Math.min(max, Math.max(1, Math.round(value)));
+  return { w: clamp(columns, 4), h: clamp(rows, 6) };
 }

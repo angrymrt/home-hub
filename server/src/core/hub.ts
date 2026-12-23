@@ -1,6 +1,6 @@
 // The one place commands go through. UI buttons use it now; the assistant will use it later.
 import type { Command, CommandResult } from '../../../shared/commands.ts';
-import type { HubState, Room, Speaker, LightGroup } from '../../../shared/model.ts';
+import type { HubState, Room, Speaker, LightGroup, TileSize } from '../../../shared/model.ts';
 import type { AudioAdapter, LightsAdapter } from '../adapters/types.ts';
 import { RainRadar } from '../adapters/weather/radar.ts';
 import { CalendarService } from '../adapters/calendar/service.ts';
@@ -58,6 +58,14 @@ const defined = <T extends object>(patch: T): T =>
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(value)));
 
+const namedSizes: Record<string, TileSize> = {
+  small: { w: 1, h: 1 },
+  normal: { w: 1, h: 3 },
+  wide: { w: 2, h: 3 },
+  tall: { w: 1, h: 6 },
+  large: { w: 2, h: 6 },
+};
+
 export class Hub {
   lights: LightsAdapter;
   audio: AudioAdapter;
@@ -111,8 +119,8 @@ export class Hub {
   state(): HubState {
     const groups: LightGroup[] = this.lights.groups();
     const speakers: Speaker[] = this.audio.speakers();
-    const { extraRooms, speakerRooms, hiddenRooms, smallRooms, roomOrder, settings } = this.config.current;
-    const rooms: Omit<Room, 'hidden' | 'small'>[] = [
+    const { extraRooms, speakerRooms, hiddenRooms, smallRooms, tileSizes, roomOrder, settings } = this.config.current;
+    const rooms: Omit<Room, 'hidden' | 'size'>[] = [
       ...groups.map((g) => ({
         id: g.id,
         name: g.name,
@@ -138,9 +146,22 @@ export class Hub {
     if (weather?.days.some((day) => day.sunrise)) rooms.push({ id: 'sun', name: 'Sun', sun: true, speakerIds: [] });
     const position = (id: string) => (roomOrder.indexOf(id) + 1 || Infinity);
     rooms.sort((a, b) => position(a.id) - position(b.id) || 0); // Infinity - Infinity is NaN
+    // Until the dashboard is edited, a few tiles share the screen as half-width ones.
+    const nested = (r: (typeof rooms)[number]) => !!r.parentId && !r.speakerIds.length && !hiddenRooms.includes(r.parentId);
+    const big = rooms.filter((r) => !hiddenRooms.includes(r.id) && !smallRooms.includes(r.id) && !nested(r));
+    const fallback = { w: big.length <= 4 ? 2 : 1, h: 3 };
+    const sizeOf = (id: string): TileSize => {
+      const saved = tileSizes?.[id];
+      if (typeof saved === 'string') return namedSizes[saved] ?? fallback;
+      return saved ?? (smallRooms.includes(id) ? { w: 1, h: 1 } : fallback);
+    };
     return {
       rev: this.#rev,
-      rooms: rooms.map((r) => ({ ...r, hidden: hiddenRooms.includes(r.id), small: smallRooms.includes(r.id) })),
+      rooms: rooms.map((r) => ({
+        ...r,
+        hidden: hiddenRooms.includes(r.id),
+        size: sizeOf(r.id),
+      })),
       lights: byId(groups),
       speakers: byId(speakers),
       integrations: { lights: this.lights.status(), audio: this.audio.status() },

@@ -3,7 +3,7 @@ import { it } from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import type { Command, CommandResult } from '../../shared/commands.ts';
 import type { HubState } from '../../shared/model.ts';
-import { CommandQueue, agendaOf, beaufort, dayLabel, dashboardOf, gridFor, levelAt, moveTile, project, tilesFor, viewOf, volumeAt, sunState } from '../src/logic.ts';
+import { CommandQueue, agendaOf, beaufort, dayLabel, dashboardOf, levelAt, moveTo, sizeFor, project, tilesFor, viewOf, volumeAt, sunState } from '../src/logic.ts';
 
 const state: HubState = {
   rev: 1,
@@ -61,7 +61,7 @@ it('maps a touch on the dimmer to a brightness, clamped at both ends', () => {
 });
 
 it('puts a zone inside its room, and gives it a tile when the room is hidden', () => {
-  const room = (id: string, parentId?: string, hidden = false) => ({ id, name: id, parentId, hidden, small: false, speakerIds: [] });
+  const room = (id: string, parentId?: string, hidden = false) => ({ id, name: id, parentId, hidden, size: { w: 1, h: 3 }, speakerIds: [] });
   const layout = (hideLiving: boolean) =>
     dashboardOf([room('living', undefined, hideLiving), room('table', 'living'), room('downstairs')]).map((t) => [
       t.room.id,
@@ -69,22 +69,6 @@ it('puts a zone inside its room, and gives it a tile when the room is hidden', (
     ]);
   assert.deepEqual(layout(false), [['living', ['table']], ['downstairs', []]]);
   assert.deepEqual(layout(true), [['table', []], ['downstairs', []]]);
-});
-
-it('moves a tile past rooms that have no tile of their own, and stops at the ends', () => {
-  const all = ['a', 'hidden', 'b', 'c'];
-  const tiles = ['a', 'b', 'c'];
-  assert.deepEqual(moveTile(all, tiles, 'b', -1), ['b', 'hidden', 'a', 'c']);
-  assert.deepEqual(moveTile(all, tiles, 'a', -1), all);
-  assert.deepEqual(moveTile(all, tiles, 'c', 1), all);
-});
-
-it('always has a grid cell for every tile', () => {
-  for (let n = 1; n <= 40; n++) {
-    const { columns, rows } = gridFor(n);
-    assert.ok(columns * rows >= n && columns * (rows - 1) < n);
-  }
-  assert.deepEqual(gridFor(4), { columns: 2, rows: 2 });
 });
 
 it('maps a touch on the volume bar to a level no louder than the limit', () => {
@@ -129,4 +113,14 @@ it('knows where the sun is, by day and by night', () => {
   assert.deepEqual([at(12).isDay, at(12).progress], [true, 0.5]);
   assert.deepEqual([at(0).isDay, at(0).progress, at(0).to, at(0).tomorrow], [false, 0.5, '08:00', false]);
   assert.deepEqual([at(20).progress, at(20).from, at(20).to, at(20).tomorrow], [0.25, '16:00', '08:01', true]);
+});
+
+it('drags a tile to the place of another, in either direction', () => {
+  assert.deepEqual(moveTo(['a', 'b', 'c'], 'a', 'c'), ['b', 'c', 'a']);
+  assert.deepEqual(moveTo(['a', 'b', 'c'], 'c', 'a'), ['c', 'a', 'b']);
+  assert.deepEqual(moveTo(['a', 'b'], 'a', 'gone'), ['a', 'b']);
+});
+
+it('turns a dragged corner into a size that fits the grid', () => {
+  assert.deepEqual([sizeFor(0.2, 0.4), sizeFor(2.4, 2.6), sizeFor(9, 9)], [{ w: 1, h: 1 }, { w: 2, h: 3 }, { w: 4, h: 6 }]);
 });

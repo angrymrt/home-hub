@@ -64,7 +64,7 @@ export function App() {
       ) : room ? (
         <RoomScreen hub={hub} state={state} room={room} onBack={() => setScreen({ name: 'home' })} />
       ) : (
-        <Home hub={hub} state={state} now={now} open={setScreen} />
+        <Home hub={hub} state={state} now={now} idle={idle} open={setScreen} />
       )}
       {hub.error && (
         <div className="toast" role="alert">

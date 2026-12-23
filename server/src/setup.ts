@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { feedUrl, wrongGoogleAddress } from './adapters/calendar/service.ts';
+import type { TileSize } from '../../shared/model.ts';
 import type { Hub } from './core/hub.ts';
 
 export type SetupRoutes = Record<string, (body: Record<string, unknown>) => Promise<unknown>>;
@@ -53,23 +54,23 @@ export function setupRoutes(hub: Hub): SetupRoutes {
       hub.config.update({ extraRooms: hub.config.current.extraRooms.filter((r) => r.id !== id) });
       return done();
     },
-    'rooms/order': async (body) => {
-      if (!Array.isArray(body.ids) || body.ids.length > 200) throw new Error('Invalid value');
-      hub.config.update({ roomOrder: body.ids.map((id) => text(id, 100)) });
-      return done();
-    },
-    'rooms/visibility': async (body) => {
-      const id = text(body.roomId, 100);
-      if (typeof body.hidden !== 'boolean') throw new Error('Invalid value');
-      const others = hub.config.current.hiddenRooms.filter((r) => r !== id);
-      hub.config.update({ hiddenRooms: body.hidden ? [...others, id] : others });
-      return done();
-    },
-    'rooms/size': async (body) => {
-      const id = text(body.roomId, 100);
-      if (typeof body.small !== 'boolean') throw new Error('Invalid value');
-      const others = hub.config.current.smallRooms.filter((r) => r !== id);
-      hub.config.update({ smallRooms: body.small ? [...others, id] : others });
+    layout: async (body) => {
+      const ids = (value: unknown) => {
+        if (!Array.isArray(value) || value.length > 200) throw new Error('Invalid value');
+        return value.map((id) => text(id, 100));
+      };
+      const entries = Object.entries((body.sizes ?? {}) as Record<string, Partial<TileSize>>);
+      if (entries.length > 200) throw new Error('Invalid value');
+      const within = (n: unknown, max: number): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= max;
+      const sizes = entries.map(([id, size]) => {
+        if (!within(size?.w, 4) || !within(size.h, 6)) throw new Error('Invalid value');
+        return [id, { w: size.w, h: size.h }] as const;
+      });
+      hub.config.update({
+        roomOrder: ids(body.order),
+        hiddenRooms: ids(body.hidden),
+        tileSizes: Object.fromEntries(sizes),
+      });
       return done();
     },
     'speakers/assign': async (body) => {

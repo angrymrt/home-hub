@@ -40,7 +40,7 @@ Then open <http://127.0.0.1:8787>. This talks to real devices; `npm run demo` do
 2. Hold the **cog**, then tap **Search for bridge**. If nothing shows up (Windows Firewall can block the search), type the bridge's IP address, found in the Hue app under the bridge's settings, and tap **Check**.
 3. Press the round button on the bridge, then tap **Pair**.
 
-Your Hue rooms appear as tiles, with their scenes. In setup, under **Rooms**, you choose which ones are on the dashboard and, with the arrows, in what order. **Large / Small** sets the tile size: small tiles sit in a row along the bottom with just an on/off button, and the arrow opens the room. Changes made in the Hue app show on the panel by themselves. A Hue zone whose lamps are all in one room appears as a small button on that room's tile, with its own dimmer and scenes on the room screen. A zone spanning several rooms gets its own tile, marked **Zone**. Hide any you do not want.
+Your Hue rooms appear as tiles, with their scenes. Which tiles are on the dashboard, their order and their size are set on the dashboard itself (see **Arrange the dashboard**). Changes made in the Hue app show on the panel by themselves. A Hue zone whose lamps are all in one room appears as a small button on that room's tile, with its own dimmer and scenes on the room screen. A zone spanning several rooms gets its own tile, marked **Zone**. Hide any you do not want.
 
 The bridge's certificate is remembered at pairing and every later connection must present the same one. If it changes (new bridge, or a firmware update that renews it), setup asks you to pair again. Optionally, put Signify's Hue root certificate (from the [Hue developer site](https://developers.meethue.com), account needed) in the data folder as `hue-ca.pem`; pairing then also checks the bridge against it.
 
@@ -60,15 +60,19 @@ The panel controls power, volume, input and grouping ("Also play in"). The loude
 
 Speakers report changes over UDP (port 41100). If Windows Firewall asks about Node.js, allow it on private networks; without that the panel still updates every 30 seconds, and the search may find nothing. The install script adds the rule for the panel.
 
+## Arrange the dashboard
+
+Hold the **pencil** for a second. Drag a tile to move it (the others make way), drag its bottom right corner to make it larger or smaller, or remove it with the trash can. **Add tile** brings removed ones back. **Done** saves. The grid is 4 columns by 6 rows (a tile one row high shows just the essentials); with more tiles than fit, all rows get lower instead of scrolling.
+
 ## Sun and top bar
 
-A **Sun** tile shows the sun (or the moon at night) on its way between sunrise and sunset in the town chosen for the weather. Order, size and visibility are set under **Rooms**. Under **Waste collection** you choose whether collection days show in the top bar, in the calendar, or both.
+A **Sun** tile shows the sun (or the moon at night) on its way between sunrise and sunset in the town chosen for the weather. Move, resize or remove it like any tile. Under **Waste collection** you choose whether collection days show in the top bar, in the calendar, or both.
 
 ## Calendar
 
 In setup, under **Calendar**, add one or more calendars with a name, a colour and their private iCal address. For Google Calendar, on a computer: Settings, pick the calendar, **Integrate calendar**, copy the **Secret address in iCal format** ([help](https://support.google.com/calendar/answer/37648)). Anyone with that address can read the calendar, so it is kept in `data/secrets.json`; you can reset it in Google at any time. Public calendars work too, with their public iCal address; Dutch holidays are at `https://calendar.google.com/calendar/ical/nl.dutch%23holiday%40group.v.calendar.google.com/public/basic.ics`. The panel only reads, and checks every 10 minutes.
 
-The dashboard gets a calendar tile with the next events and your waste collection days. Tap the tile title for the coming weeks. Order, size and visibility are set under **Rooms**.
+The dashboard gets a calendar tile with the next events and your waste collection days. Tap the tile title for the coming weeks. Move, resize or remove it like any tile.
 
 ## Waste collection (Almere)
 

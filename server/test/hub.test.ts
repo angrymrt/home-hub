@@ -57,26 +57,18 @@ describe('command service', () => {
     }
   });
 
-  it('hides a room from the dashboard but still turns it off with "All off"', async () => {
+  it('keeps the edited dashboard: order, sizes and removed tiles', async () => {
     const { hub } = makeHub();
-    await setupRoutes(hub)['rooms/visibility']!({ roomId: 'living', hidden: true });
-    assert.equal(hub.state().rooms.find((r) => r.id === 'living')!.hidden, true);
-    const result = await hub.execute({ type: 'all.off' });
-    assert.equal(result.state.lights.living!.on, false);
-    await setupRoutes(hub)['rooms/visibility']!({ roomId: 'living', hidden: false });
-    assert.equal(hub.state().rooms.find((r) => r.id === 'living')!.hidden, false);
-  });
-
-  it('puts tiles in the chosen order, with new rooms after them', async () => {
-    const { hub } = makeHub();
-    await setupRoutes(hub)['rooms/order']!({ ids: ['office', 'living'] });
-    assert.deepEqual(hub.state().rooms.slice(0, 3).map((r) => r.id), ['office', 'living', 'kitchen']);
-  });
-
-  it('remembers which tiles are small', async () => {
-    const { hub } = makeHub();
-    await setupRoutes(hub)['rooms/size']!({ roomId: 'hall', small: true });
-    assert.deepEqual(hub.state().rooms.filter((r) => r.small).map((r) => r.id), ['hall']);
+    await setupRoutes(hub).layout!({ order: ['office', 'living'], sizes: { office: { w: 1, h: 1 }, living: { w: 2, h: 6 } }, hidden: ['hall'] });
+    const rooms = hub.state().rooms;
+    assert.deepEqual(rooms.slice(0, 2).map((r) => [r.id, r.size]), [['office', { w: 1, h: 1 }], ['living', { w: 2, h: 6 }]]);
+    assert.equal(rooms.find((r) => r.id === 'hall')!.hidden, true);
+    // A removed room is still switched off by "All off".
+    await setupRoutes(hub).layout!({ order: [], sizes: {}, hidden: ['living'] });
+    assert.equal((await hub.execute({ type: 'all.off' })).state.lights.living!.on, false);
+    await assert.rejects(setupRoutes(hub).layout!({ order: [], sizes: { living: { w: 5, h: 1 } }, hidden: [] }), /Invalid/);
+    hub.config.update({ tileSizes: { office: 'wide' } }); // as saved by the first version
+    assert.deepEqual(hub.state().rooms.find((r) => r.id === 'office')!.size, { w: 2, h: 3 });
   });
 
   it('gives a speaker its own tile when asked, even with a room of the same name', async () => {

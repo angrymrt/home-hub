@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { Place, Settings, WasteAddress } from '../../../shared/model.ts';
+import type { Place, Settings, TileSize, WasteAddress } from '../../../shared/model.ts';
 import { readJson, writeJson } from './files.ts';
 
 export interface Config {
@@ -8,7 +8,9 @@ export interface Config {
   extraRooms: { id: string; name: string }[];
   speakerRooms: Record<string, string>; // speaker id -> room id
   hiddenRooms: string[];
-  smallRooms: string[];
+  smallRooms: string[]; // from before tiles had sizes; only read
+  /** Saved by editing the dashboard. Names are from the first version, with five fixed sizes. */
+  tileSizes?: Record<string, TileSize | string>;
   roomOrder: string[]; // rooms not listed follow in their natural order
   speakers: { id: string; address: string; name: string }[]; // added MusicCast devices
   place?: Place; // for the weather
