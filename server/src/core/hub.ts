@@ -2,6 +2,7 @@
 import type { Command, CommandResult } from '../../../shared/commands.ts';
 import type { HubState, Room, Speaker, LightGroup } from '../../../shared/model.ts';
 import type { AudioAdapter, LightsAdapter } from '../adapters/types.ts';
+import { RainRadar } from '../adapters/weather/radar.ts';
 import { WeatherService } from '../adapters/weather/openMeteo.ts';
 import type { ConfigStore } from './config.ts';
 import { log } from './log.ts';
@@ -59,6 +60,7 @@ export class Hub {
   audio: AudioAdapter;
   config: ConfigStore;
   weather: WeatherService;
+  radar = new RainRadar();
   timeoutMs: number;
   #rev = 0;
   #listeners = new Set<(state: HubState) => void>();

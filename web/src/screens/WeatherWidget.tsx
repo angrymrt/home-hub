@@ -1,7 +1,7 @@
 import type { Weather } from '../../../shared/model.ts';
 
 /** WMO weather codes, grouped into what a glance from across the room needs. */
-function describe(code: number, isDay: boolean): [icon: string, text: string] {
+export function describe(code: number, isDay: boolean): [icon: string, text: string] {
   if (code === 0) return [isDay ? '☀️' : '🌙', 'Clear'];
   if (code <= 2) return [isDay ? '⛅' : '☁️', 'Partly cloudy'];
   if (code === 3) return ['☁️', 'Cloudy'];
@@ -14,10 +14,12 @@ function describe(code: number, isDay: boolean): [icon: string, text: string] {
   return ['⛈️', 'Thunderstorm'];
 }
 
-export function WeatherWidget({ weather }: { weather: Weather }) {
+export function WeatherWidget({ weather, onOpen }: { weather: Weather; onOpen?: () => void }) {
   const [icon, text] = describe(weather.code, weather.isDay);
+  // Only a button where it opens something; on the idle screen a tap just wakes the panel.
+  const Tag = onOpen ? 'button' : 'div';
   return (
-    <div className={weather.online ? 'weather' : 'weather stale'}>
+    <Tag className={weather.online ? 'weather' : 'weather stale'} onClick={onOpen}>
       <span className="weather-icon" aria-hidden="true">{icon}</span>
       <span className="weather-now">{Math.round(weather.temperature)}°</span>
       <span className="weather-details">
@@ -28,6 +30,6 @@ export function WeatherWidget({ weather }: { weather: Weather }) {
           {!weather.online && ' · not updated'}
         </span>
       </span>
-    </div>
+    </Tag>
   );
 }

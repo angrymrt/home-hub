@@ -106,3 +106,31 @@ export function moveTile(all: string[], tiles: string[], id: string, step: -1 | 
 export function volumeAt(x: number, left: number, width: number, max: number): number {
   return Math.min(max, Math.max(0, Math.round(((x - left) / width) * max)));
 }
+
+/** A position on the web map, from 0 to 1 in both directions (web mercator). */
+export function project(longitude: number, latitude: number): { x: number; y: number } {
+  const phi = (latitude * Math.PI) / 180;
+  return {
+    x: (longitude + 180) / 360,
+    y: (1 - Math.log(Math.tan(phi) + 1 / Math.cos(phi)) / Math.PI) / 2,
+  };
+}
+
+/** The 256-pixel map tiles that cover a view, with where each one goes inside it. */
+export function tilesFor(center: { x: number; y: number }, zoom: number, width: number, height: number) {
+  const size = 256 * 2 ** zoom;
+  const left = center.x * size - width / 2;
+  const top = center.y * size - height / 2;
+  const tiles: { x: number; y: number; left: number; top: number }[] = [];
+  for (let x = Math.floor(left / 256); x * 256 < left + width; x++) {
+    for (let y = Math.floor(top / 256); y * 256 < top + height; y++) {
+      tiles.push({ x, y, left: x * 256 - left, top: y * 256 - top });
+    }
+  }
+  return tiles;
+}
+
+/** Wind force on the Beaufort scale, from a speed in km/h. */
+export function beaufort(speed: number): number {
+  return [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118].filter((from) => speed >= from).length;
+}

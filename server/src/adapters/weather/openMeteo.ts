@@ -5,7 +5,29 @@ import type { Place, Weather } from '../../../../shared/model.ts';
 const REFRESH_MS = 15 * 60_000;
 const RETRY_MS = 60_000;
 
-const demo: Weather = { place: 'Demo town', temperature: 7, code: 2, isDay: true, high: 9, low: 3, online: true, mock: true };
+const demoDays = [2, 61, 3, 0, 80].map((code, i) => ({
+  date: new Date(Date.now() + i * 86_400_000).toISOString().slice(0, 10),
+  code,
+  high: 9 - (i % 4),
+  low: 3 - (i % 3),
+  rain: [10, 80, 30, 0, 60, 45, 5][i],
+}));
+
+const demoHours = Array.from({ length: 6 }, (_, i) => ({
+  time: `${String((9 + i) % 24).padStart(2, '0')}:00`,
+  temperature: 7 + Math.round(2 * Math.sin(i / 3)),
+  code: i < 3 ? 2 : 61,
+  isDay: i < 9,
+  rain: i * 7,
+  wind: 12 + i * 2,
+  windFrom: 225,
+}));
+
+const demo: Weather = {
+  place: 'Demo town', latitude: 52.37, longitude: 4.9, temperature: 7, code: 2, isDay: true, high: 9, low: 3, online: true, mock: true,
+  hours: demoHours,
+  days: demoDays,
+};
 
 export class WeatherService {
   #place: () => Place | undefined;
@@ -57,21 +79,46 @@ export class WeatherService {
       latitude: String(place.latitude),
       longitude: String(place.longitude),
       current: 'temperature_2m,weather_code,is_day',
-      daily: 'temperature_2m_max,temperature_2m_min',
+      hourly: 'temperature_2m,weather_code,precipitation_probability,is_day,wind_speed_10m,wind_direction_10m',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
       timezone: 'auto',
-      forecast_days: '1',
+      forecast_days: '5',
+      forecast_hours: '6', // counted from the current hour
     });
     const number = (value: unknown): number => {
       if (typeof value !== 'number') throw new Error('Unexpected weather response');
       return value;
     };
+    const optional = (value: unknown) => (typeof value === 'number' ? value : undefined);
+    const { hourly, daily } = data;
+    const hours = (hourly?.time ?? []).map((time: string, i: number) => ({
+      time: time.slice(11, 16),
+      temperature: number(hourly.temperature_2m?.[i]),
+      code: number(hourly.weather_code?.[i]),
+      isDay: hourly.is_day?.[i] === 1,
+      rain: optional(hourly.precipitation_probability?.[i]),
+      wind: optional(hourly.wind_speed_10m?.[i]),
+      windFrom: optional(hourly.wind_direction_10m?.[i]),
+    }));
+    const days = (daily?.time ?? []).map((date: string, i: number) => ({
+      date,
+      code: number(daily.weather_code?.[i]),
+      high: number(daily.temperature_2m_max?.[i]),
+      low: number(daily.temperature_2m_min?.[i]),
+      rain: optional(daily.precipitation_probability_max?.[i]),
+    }));
+    if (!days.length) throw new Error('Unexpected weather response');
     return {
+      hours,
+      days,
       place: place.name,
+      latitude: place.latitude,
+      longitude: place.longitude,
       temperature: number(data.current?.temperature_2m),
       code: number(data.current?.weather_code),
       isDay: data.current?.is_day === 1,
-      high: number(data.daily?.temperature_2m_max?.[0]),
-      low: number(data.daily?.temperature_2m_min?.[0]),
+      high: days[0].high,
+      low: days[0].low,
       online: true,
       mock: false,
     };

@@ -32,8 +32,9 @@ export function RoomScreen({ hub, state, room, onBack }: { hub: Hub; state: HubS
 
 function LightCard({ hub, light, title }: { hub: Hub; light: LightGroup; title: string }) {
   return (
-    <section className={hub.failed.has(light.id) ? 'card failed' : 'card'}>
-      <h2>💡 {title} {!light.online && <em>Offline</em>}</h2>
+    <section className={hub.failed.has(light.id) ? 'card lights failed' : 'card lights'}>
+      <p className="brand">PHILIPS <strong>hue</strong></p>
+      <h2>{title} {!light.online && <em>Offline</em>}</h2>
       <Dimmer hub={hub} light={light} />
       {light.online && light.offlineLamps ? <p className="notice">⚠ {light.offlineLamps} lamp(s) offline</p> : null}
       <div className="choices">

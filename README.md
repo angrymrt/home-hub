@@ -19,7 +19,7 @@ npm run dev
 Open <http://127.0.0.1:5173> in Edge. Press F11 for full screen. This uses demo devices.
 
 - Hold **Hold for setup** for one second to open setup.
-- The weather is demo data until you search for your town in setup. After that the backend asks [Open-Meteo](https://open-meteo.com) every 15 minutes (free for non-commercial use).
+- The weather is demo data until you search for your town in setup. Tap it on the home screen for the next 6 hours (with wind), 5 days, and a rain radar: [KNMI](https://dataplatform.knmi.nl/dataset/radar-forecast-2-0)'s forecast for the next two hours over satellite imagery ([EOxCloudless](https://cloudless.eox.at) by [EOX](https://eox.at), contains modified Copernicus Sentinel data 2016 & 2017) with [Kadaster](https://www.pdok.nl) place names, all CC BY 4.0. Drag along the graph to move through time.
 - Setup has demo controls to take the Kitchen offline and to make the next command fail.
 
 To run it the way the panel does (built files, one process):
@@ -91,4 +91,4 @@ The server listens on `127.0.0.1` only.
 
 ## License
 
-[MIT](LICENSE). Not affiliated with or endorsed by Signify (Philips Hue) or Yamaha; their names are used only to say what this works with. Weather data by [Open-Meteo](https://open-meteo.com) (CC BY 4.0), free for non-commercial use.
+[MIT](LICENSE). Not affiliated with or endorsed by Signify (Philips Hue) or Yamaha; their names are used only to say what this works with. Weather data by [Open-Meteo](https://open-meteo.com) (CC BY 4.0), free for non-commercial use. Radar by KNMI, imagery by EOX, place names by Kadaster (all CC BY 4.0).

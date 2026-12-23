@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Forecast } from './screens/Forecast.tsx';
 import { Home } from './screens/Home.tsx';
 import { Idle } from './screens/Idle.tsx';
 import { RoomScreen } from './screens/RoomScreen.tsx';
@@ -7,7 +8,7 @@ import { useHub } from './useHub.ts';
 
 const IDLE_AFTER_MS = 120_000;
 
-export type Screen = { name: 'home' } | { name: 'setup' } | { name: 'room'; roomId: string };
+export type Screen = { name: 'home' } | { name: 'setup' } | { name: 'weather' } | { name: 'room'; roomId: string };
 
 export function App() {
   const hub = useHub();
@@ -43,6 +44,8 @@ export function App() {
       {!hub.connected && <div className="banner">Lost the connection to the panel service. Reconnecting…</div>}
       {screen.name === 'setup' ? (
         <Setup hub={hub} state={state} onBack={() => setScreen({ name: 'home' })} />
+      ) : screen.name === 'weather' && state.weather ? (
+        <Forecast weather={state.weather} onBack={() => setScreen({ name: 'home' })} />
       ) : room ? (
         <RoomScreen hub={hub} state={state} room={room} onBack={() => setScreen({ name: 'home' })} />
       ) : (

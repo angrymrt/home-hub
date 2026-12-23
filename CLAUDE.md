@@ -21,7 +21,7 @@ Self-hosted touch panel for lights and audio on a Surface Pro 7 (Windows 11 Home
 - TypeScript run directly by Node: `.ts` import extensions, erasable syntax only (no enums or parameter properties)
 - The browser talks only to the backend. State goes out over SSE, commands come in as POSTs
 - Limits are enforced in `core/hub.ts`, never only in the UI
-- UI never sees Hue or Yamaha specifics; a Home Assistant adapter must be able to replace either
+- UI never sees Hue or Yamaha specifics; a Home Assistant adapter must be able to replace either. The "PHILIPS hue" and "YAMAHA MusicCast" text labels and colours are cosmetic only (owner's wish)
 - Every adapter has a mock
 - Secrets only in `data/secrets.json` (`core/secrets.ts`); register them with `registerSecret` so logs redact them
 - Few dependencies, no database. UI text is English

@@ -2,6 +2,7 @@ import { createReadStream, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import type { HubState } from '../../shared/model.ts';
+import { imageType } from './adapters/weather/radar.ts';
 import { parseCommand, type Hub } from './core/hub.ts';
 import { log } from './core/log.ts';
 import type { SetupRoutes } from './setup.ts';
@@ -55,6 +56,24 @@ export function createHttpServer({ hub, setup, webDir, devOrigins }: HttpOptions
       if (req.method === 'GET' && pathname === '/api/health') return send(res, 200, { ok: true });
       if (req.method === 'GET' && pathname === '/api/state') return send(res, 200, hub.state());
       if (req.method === 'GET' && pathname === '/api/events') return stream(req, res, hub);
+      if (req.method === 'GET' && pathname.startsWith('/api/radar')) {
+        // Nothing is requested from outside until a real town is chosen.
+        const weather = hub.weather.snapshot();
+        const town = weather?.mock === false ? weather : undefined;
+        if (pathname === '/api/radar') return send(res, 200, town ? hub.radar.state(town) : { frames: [], rain: [] });
+        const [kind, ...rest] = pathname.slice('/api/radar/'.length).split('/');
+        const number = (text: string | undefined) => (text && /^\d+$/.test(text) ? Number(text) : NaN);
+        const image = !town
+          ? undefined
+          : kind === 'tile'
+            ? await hub.radar.tile(rest[0]!, number(rest[1]), number(rest[2]), number(rest[3])).catch(() => undefined)
+            : hub.radar.frame(number(rest[0]));
+        if (!image) return send(res, 404, { error: 'No picture' });
+        // Map tiles rarely change; a frame's time can be refreshed by a newer forecast.
+        const cache = kind === 'tile' ? 'private, max-age=604800' : 'private, max-age=240';
+        res.writeHead(200, { 'content-type': imageType(image)!, 'cache-control': cache, 'x-content-type-options': 'nosniff' });
+        return res.end(image);
+      }
       if (req.method === 'GET' && pathname.startsWith('/api/art/')) {
         const art = await hub.audio.artwork(decodeURIComponent(pathname.slice('/api/art/'.length))).catch(() => undefined);
         if (!art) return send(res, 404, { error: 'No cover' });

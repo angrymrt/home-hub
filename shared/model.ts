@@ -64,8 +64,30 @@ export interface Place {
   longitude: number;
 }
 
+export interface ForecastHour {
+  time: string; // "HH:MM", local to the place
+  temperature: number;
+  code: number;
+  isDay: boolean;
+  rain?: number; // chance of rain, percent
+  wind?: number; // km/h
+  windFrom?: number; // degrees, the direction the wind comes from
+}
+
+export interface ForecastDay {
+  date: string; // "YYYY-MM-DD"
+  code: number;
+  high: number;
+  low: number;
+  rain?: number;
+}
+
 export interface Weather {
+  hours: ForecastHour[];
+  days: ForecastDay[];
   place: string;
+  latitude: number;
+  longitude: number;
   temperature: number; // degrees Celsius
   code: number; // WMO weather code
   isDay: boolean;

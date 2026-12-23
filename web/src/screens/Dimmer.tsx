@@ -31,7 +31,7 @@ export function Dimmer({ hub, light }: { hub: Hub; light: LightGroup }) {
         onClick={() => hub.send({ type: 'lights.set', lightGroupId: light.id, on: !light.on })}
       >
         <span title={light.offlineLamps ? `${light.offlineLamps} lamp(s) offline` : undefined}>
-          💡 {light.online ? `${light.brightness}%` : ''}
+          {light.online ? `${light.brightness}%` : ''}
           {light.online && light.offlineLamps ? ' ⚠' : ''}
         </span>
         <b>{!light.online ? 'Offline' : light.on ? 'ON' : 'OFF'}</b>
@@ -57,6 +57,9 @@ export function Dimmer({ hub, light }: { hub: Hub; light: LightGroup }) {
         onKeyDown={fromKey}
       >
         <div className="dimmer-fill" style={{ height: `${light.online ? light.brightness : 0}%` }} />
+        <span className="hue-brand" aria-hidden="true">
+          PHILIPS <strong>hue</strong>
+        </span>
       </div>
     </div>
   );

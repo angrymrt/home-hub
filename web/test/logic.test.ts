@@ -3,7 +3,7 @@ import { it } from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import type { Command, CommandResult } from '../../shared/commands.ts';
 import type { HubState } from '../../shared/model.ts';
-import { CommandQueue, dashboardOf, gridFor, levelAt, moveTile, viewOf, volumeAt } from '../src/logic.ts';
+import { CommandQueue, beaufort, dashboardOf, gridFor, levelAt, moveTile, project, tilesFor, viewOf, volumeAt } from '../src/logic.ts';
 
 const state: HubState = {
   rev: 1,
@@ -89,4 +89,15 @@ it('always has a grid cell for every tile', () => {
 
 it('maps a touch on the volume bar to a level no louder than the limit', () => {
   assert.deepEqual([50, 100, 200, 300, 400].map((x) => volumeAt(x, 100, 200, 60)), [0, 0, 30, 60, 60]);
+});
+
+it('lays out the map tiles that cover the view', () => {
+  const centre = project(0, 0);
+  assert.deepEqual(centre, { x: 0.5, y: 0.5 });
+  const tiles = tilesFor(centre, 1, 512, 512);
+  assert.deepEqual(tiles.map((t) => [t.x, t.y, t.left, t.top]), [[0, 0, 0, 0], [0, 1, 0, 256], [1, 0, 256, 0], [1, 1, 256, 256]]);
+});
+
+it('turns km/h into Beaufort', () => {
+  assert.deepEqual([0, 5, 22, 29, 120].map(beaufort), [0, 1, 4, 5, 12]);
 });

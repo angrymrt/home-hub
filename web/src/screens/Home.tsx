@@ -31,7 +31,7 @@ export function Home({ hub, state, now, open }: { hub: Hub; state: HubState; now
           <span className="time">{clock(now)}</span>
           <span className="date">{date(now)}</span>
         </div>
-        {state.weather && <WeatherWidget weather={state.weather} />}
+        {state.weather && <WeatherWidget weather={state.weather} onOpen={() => open({ name: 'weather' })} />}
         <button
           className="quiet"
           onPointerDown={() => (holdTimer.current = window.setTimeout(() => open({ name: 'setup' }), 1000))}
