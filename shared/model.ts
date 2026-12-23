@@ -1,0 +1,91 @@
+// Domain model shared by backend and UI. Nothing here is specific to Hue or Yamaha.
+export interface Scene {
+  id: string;
+  name: string;
+}
+
+export interface LightGroup {
+  id: string;
+  /** A zone is a set of lamps that may cut across rooms. */
+  kind: 'room' | 'zone';
+  /** For a zone whose lamps are all in one room: that room's id. */
+  parentId?: string;
+  name: string;
+  online: boolean;
+  offlineLamps?: number;
+  on: boolean;
+  brightness: number; // 1-100
+  scenes: Scene[];
+  activeSceneId?: string;
+}
+
+export interface SpeakerInput {
+  id: string;
+  name: string;
+}
+
+export interface Speaker {
+  id: string;
+  name: string;
+  online: boolean;
+  power: boolean;
+  volume: number; // 0-100, percentage of the device's own range
+  input: string;
+  inputs: SpeakerInput[];
+  /** Set when this speaker plays along with another one. */
+  linkedTo?: string;
+}
+
+export interface IntegrationStatus {
+  online: boolean;
+  mock: boolean;
+  detail?: string;
+}
+
+export interface Place {
+  name: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface Weather {
+  place: string;
+  temperature: number; // degrees Celsius
+  code: number; // WMO weather code
+  isDay: boolean;
+  high: number;
+  low: number;
+  online: boolean;
+  mock: boolean;
+}
+
+export interface Room {
+  id: string;
+  name: string;
+  lightGroupId?: string;
+  zone?: boolean;
+  parentId?: string;
+  speakerIds: string[];
+  /** Left off the dashboard by choice. "All off" still includes it. */
+  hidden: boolean;
+}
+
+export interface Settings {
+  maxVolume: number; // 0-100, enforced by the backend
+}
+
+export interface HubState {
+  rev: number;
+  rooms: Room[];
+  lights: Record<string, LightGroup>;
+  speakers: Record<string, Speaker>;
+  integrations: { lights: IntegrationStatus; audio: IntegrationStatus };
+  settings: Settings;
+  weather?: Weather;
+}
+
+export interface FoundDevice {
+  id: string;
+  name: string;
+  address: string;
+}

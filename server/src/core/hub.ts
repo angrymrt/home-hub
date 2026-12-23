@@ -1,0 +1,177 @@
+// The one place commands go through. UI buttons use it now; the assistant will use it later.
+import type { Command, CommandResult } from '../../../shared/commands.ts';
+import type { HubState, Room, Speaker, LightGroup } from '../../../shared/model.ts';
+import type { AudioAdapter, LightsAdapter } from '../adapters/types.ts';
+import { WeatherService } from '../adapters/weather/openMeteo.ts';
+import type { ConfigStore } from './config.ts';
+import { log } from './log.ts';
+
+const byId = <T extends { id: string }>(items: T[]): Record<string, T> =>
+  Object.fromEntries(items.map((item) => [item.id, item]));
+
+/** Turns untrusted JSON into a command, or throws. */
+export function parseCommand(input: unknown): Command {
+  const c = input as Record<string, unknown> | null;
+  const fail = (): never => {
+    throw new Error('Invalid command');
+  };
+  if (!c || typeof c !== 'object') return fail();
+  const text = (v: unknown): string => (typeof v === 'string' && v ? v : fail());
+  const flag = (v: unknown): boolean | undefined => (v === undefined || typeof v === 'boolean' ? v : fail());
+  const num = (v: unknown): number | undefined =>
+    v === undefined || (typeof v === 'number' && Number.isFinite(v)) ? v : fail();
+
+  switch (c.type) {
+    case 'lights.set':
+      return { type: c.type, lightGroupId: text(c.lightGroupId), on: flag(c.on), brightness: num(c.brightness) };
+    case 'scene.activate':
+      return { type: c.type, lightGroupId: text(c.lightGroupId), sceneId: text(c.sceneId) };
+    case 'speaker.set':
+      return {
+        type: c.type,
+        speakerId: text(c.speakerId),
+        power: flag(c.power),
+        volume: num(c.volume),
+        input: c.input === undefined ? undefined : text(c.input),
+      };
+    case 'speaker.group':
+      return {
+        type: c.type,
+        masterId: text(c.masterId),
+        memberIds: Array.isArray(c.memberIds) ? c.memberIds.map(text) : fail(),
+      };
+    case 'all.off':
+      return { type: c.type };
+    default:
+      return fail();
+  }
+}
+
+const defined = <T extends object>(patch: T): T =>
+  Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) as T;
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(value)));
+
+export class Hub {
+  lights: LightsAdapter;
+  audio: AudioAdapter;
+  config: ConfigStore;
+  weather: WeatherService;
+  timeoutMs: number;
+  #rev = 0;
+  #listeners = new Set<(state: HubState) => void>();
+
+  constructor(lights: LightsAdapter, audio: AudioAdapter, config: ConfigStore, timeoutMs = 5000) {
+    this.lights = lights;
+    this.audio = audio;
+    this.config = config;
+    this.timeoutMs = timeoutMs;
+    this.weather = new WeatherService(() => config.current.place);
+    this.weather.onChange(() => this.changed());
+    lights.onChange(() => this.changed());
+    audio.onChange(() => this.changed());
+  }
+
+  async start(): Promise<void> {
+    void this.weather.refresh(); // never delays startup
+    // One integration failing to start must not take the other one down.
+    for (const [name, adapter] of [['lights', this.lights], ['audio', this.audio]] as const) {
+      await adapter.start().catch((error: Error) => log(`${name} failed to start: ${error.message}`));
+    }
+  }
+
+  subscribe(listener: (state: HubState) => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  changed(): void {
+    this.#rev += 1;
+    const state = this.state();
+    for (const listener of this.#listeners) listener(state);
+  }
+
+  state(): HubState {
+    const groups: LightGroup[] = this.lights.groups();
+    const speakers: Speaker[] = this.audio.speakers();
+    const { extraRooms, speakerRooms, hiddenRooms, roomOrder, settings } = this.config.current;
+    const rooms: Omit<Room, 'hidden'>[] = [
+      ...groups.map((g) => ({
+        id: g.id,
+        name: g.name,
+        lightGroupId: g.id,
+        zone: g.kind === 'zone' || undefined,
+        parentId: g.parentId,
+        speakerIds: [] as string[],
+      })),
+      ...extraRooms.map((r) => ({ id: r.id, name: r.name, speakerIds: [] as string[] })),
+    ];
+    for (const speaker of speakers) {
+      const assigned = rooms.find((r) => r.id === speakerRooms[speaker.id]);
+      const sameName = rooms.find((r) => r.name.toLowerCase() === speaker.name.toLowerCase());
+      const room = assigned ?? sameName;
+      if (room) room.speakerIds.push(speaker.id);
+      // A speaker that fits no room gets its own tile, so it can never silently disappear.
+      else rooms.push({ id: `room-${speaker.id}`, name: speaker.name, speakerIds: [speaker.id] });
+    }
+    const position = (id: string) => (roomOrder.indexOf(id) + 1 || Infinity);
+    rooms.sort((a, b) => position(a.id) - position(b.id) || 0); // Infinity - Infinity is NaN
+    return {
+      rev: this.#rev,
+      rooms: rooms.map((r) => ({ ...r, hidden: hiddenRooms.includes(r.id) })),
+      lights: byId(groups),
+      speakers: byId(speakers),
+      integrations: { lights: this.lights.status(), audio: this.audio.status() },
+      settings,
+      weather: this.weather.snapshot(),
+    };
+  }
+
+  async execute(command: Command): Promise<CommandResult> {
+    try {
+      await this.#withTimeout(this.#run(command));
+      return { ok: true, state: this.state() };
+    } catch (error) {
+      const message = (error as Error).message;
+      log(`${command.type} failed: ${message}`);
+      return { ok: false, error: message, state: this.state() };
+    }
+  }
+
+  #withTimeout(work: Promise<void>): Promise<void> {
+    const { promise, resolve, reject } = Promise.withResolvers<void>();
+    const timer = setTimeout(() => reject(new Error('The device took too long to respond')), this.timeoutMs);
+    work.then(resolve, reject).finally(() => clearTimeout(timer));
+    return promise;
+  }
+
+  async #run(c: Command): Promise<void> {
+    const { maxVolume } = this.config.current.settings;
+    switch (c.type) {
+      case 'lights.set': {
+        const brightness = c.brightness === undefined ? undefined : clamp(c.brightness, 1, 100);
+        return this.lights.setGroup(c.lightGroupId, defined({ on: c.on, brightness }));
+      }
+      case 'scene.activate':
+        return this.lights.activateScene(c.lightGroupId, c.sceneId);
+      case 'speaker.set': {
+        const volume = c.volume === undefined ? undefined : clamp(c.volume, 0, maxVolume);
+        return this.audio.setSpeaker(c.speakerId, defined({ power: c.power, volume, input: c.input }));
+      }
+      case 'speaker.group': {
+        const members = [...new Set(c.memberIds)].filter((id) => id !== c.masterId);
+        return this.audio.setGroup(c.masterId, members);
+      }
+      case 'all.off': {
+        // Offline devices are skipped; one failure must not stop the rest.
+        const results = await Promise.allSettled([
+          // An unreachable bridge must show as a failure, not as "everything is off".
+          this.lights.status().online ? this.lights.allOff() : Promise.reject(new Error('Lights are offline')),
+          ...this.audio.speakers().filter((s) => s.online && s.power).map((s) => this.audio.setSpeaker(s.id, { power: false })),
+        ]);
+        const failed = results.filter((r) => r.status === 'rejected').length;
+        if (failed) throw new Error(`${failed} device(s) did not turn off`);
+      }
+    }
+  }
+}

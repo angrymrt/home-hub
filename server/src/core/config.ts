@@ -1,0 +1,37 @@
+import { join } from 'node:path';
+import type { Place, Settings } from '../../../shared/model.ts';
+import { readJson, writeJson } from './files.ts';
+
+export interface Config {
+  settings: Settings;
+  /** Rooms without Hue lights, added in setup. */
+  extraRooms: { id: string; name: string }[];
+  speakerRooms: Record<string, string>; // speaker id -> room id
+  hiddenRooms: string[];
+  roomOrder: string[]; // rooms not listed follow in their natural order
+  place?: Place; // for the weather
+}
+
+export const defaultConfig = (): Config => ({
+  settings: { maxVolume: 60 },
+  extraRooms: [],
+  speakerRooms: {},
+  hiddenRooms: [],
+  roomOrder: [],
+});
+
+export class ConfigStore {
+  #path: string | undefined;
+  current: Config;
+
+  /** Without a data folder the config lives in memory only (used by tests). */
+  constructor(dataDir?: string, initial: Config = defaultConfig()) {
+    this.#path = dataDir ? join(dataDir, 'config.json') : undefined;
+    this.current = this.#path ? { ...initial, ...readJson<Partial<Config>>(this.#path, {}) } : initial;
+  }
+
+  update(change: Partial<Config>): void {
+    this.current = { ...this.current, ...change };
+    if (this.#path) writeJson(this.#path, this.current);
+  }
+}

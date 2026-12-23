@@ -1,0 +1,208 @@
+import { useState, type FormEvent } from 'react';
+import type { FoundDevice, HubState } from '../../../shared/model.ts';
+import { dashboardOf, moveTile } from '../logic.ts';
+import { post, type Hub } from '../useHub.ts';
+
+export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBack: () => void }) {
+  const [bridges, setBridges] = useState<FoundDevice[]>();
+  const [speakers, setSpeakers] = useState<FoundDevice[]>();
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [roomName, setRoomName] = useState('');
+  const [town, setTown] = useState('');
+  const [address, setAddress] = useState('');
+  const [places, setPlaces] = useState<{ name: string; region: string; latitude: number; longitude: number }[]>();
+  const [settings, setSettings] = useState(state.settings);
+
+  const run = async (work: () => Promise<void>) => {
+    setBusy(true);
+    setMessage('');
+    try {
+      await work();
+    } catch (error) {
+      setMessage((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const call = <T,>(route: string, body: unknown = {}) => post<T>(`/api/setup/${route}`, body, 30_000);
+
+  const addRoom = (event: FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      await call('rooms/add', { name: roomName });
+      setRoomName('');
+    });
+  };
+  const hueRooms = new Set(Object.keys(state.lights));
+  // Rooms with a tile come first, in dashboard order; hidden ones and zones shown as buttons follow.
+  const tiles = dashboardOf(state.rooms).map((t) => t.room);
+  const tileIds = tiles.map((r) => r.id);
+  const listed = [...tiles, ...state.rooms.filter((r) => !tileIds.includes(r.id))];
+  const move = (id: string, step: -1 | 1) =>
+    run(async () => void (await call('rooms/order', { ids: moveTile(state.rooms.map((r) => r.id), tileIds, id, step) })));
+
+  return (
+    <main className="room setup">
+      <header>
+        <button onClick={onBack}>‹ Back</button>
+        <h1>Setup</h1>
+      </header>
+      <p role="status">{busy ? 'Working…' : message}</p>
+      <div className="columns">
+        <section className="card">
+          <h2>Hue Bridge {state.integrations.lights.mock && <em>Demo</em>}</h2>
+          <p>{state.integrations.lights.online ? 'Connected.' : (state.integrations.lights.detail ?? 'Connecting…')}</p>
+          <button disabled={busy} onClick={() => run(async () => setBridges(await call('lights/discover')))}>
+            Search for bridge
+          </button>
+          {bridges?.length === 0 && <p>No bridge found. Type its address below.</p>}
+          <form
+            className="row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void run(async () => setBridges([await call<FoundDevice>('lights/probe', { address: address.trim() })]));
+            }}
+          >
+            <input value={address} maxLength={15} inputMode="decimal" placeholder="Bridge IP address" onChange={(e) => setAddress(e.target.value)} />
+            <button disabled={busy || !address.trim()}>Check</button>
+          </form>
+          {bridges?.map((bridge) => (
+            <div className="row" key={bridge.id}>
+              <span>{bridge.name} ({bridge.address})</span>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    const result = await call<{ message: string }>('lights/pair', { deviceId: bridge.id });
+                    setMessage(result.message);
+                  })
+                }
+              >
+                Pair
+              </button>
+            </div>
+          ))}
+          <h2>Yamaha speakers {state.integrations.audio.mock && <em>Demo</em>}</h2>
+          {!state.integrations.audio.online && <p>{state.integrations.audio.detail}</p>}
+          <button disabled={busy} onClick={() => run(async () => setSpeakers(await call('audio/discover')))}>
+            Search for speakers
+          </button>
+          {speakers?.length === 0 && <p>No speakers found.</p>}
+          {speakers?.map((found) => (
+            <div className="row" key={found.id}>
+              <span>{found.name} ({found.address})</span>
+            </div>
+          ))}
+        </section>
+
+        <section className="card">
+          <h2>Rooms</h2>
+          {listed.length > 0 && (
+            <p className="note">Arrows change the order on the dashboard. "All off" still includes hidden rooms.</p>
+          )}
+          {listed.map((room) => {
+            const place = tileIds.indexOf(room.id);
+            return (
+              <div className="row" key={room.id}>
+                <span className="name">{room.name}{room.zone && ' (zone)'}</span>
+                {place >= 0 && (
+                  <>
+                    <button disabled={busy || place === 0} onClick={() => move(room.id, -1)} aria-label={`Move ${room.name} up`}>▲</button>
+                    <button disabled={busy || place === tileIds.length - 1} onClick={() => move(room.id, 1)} aria-label={`Move ${room.name} down`}>▼</button>
+                  </>
+                )}
+                <button
+                  className={room.hidden ? '' : 'on'}
+                  aria-pressed={!room.hidden}
+                  onClick={() => run(async () => void (await call('rooms/visibility', { roomId: room.id, hidden: !room.hidden })))}
+                >
+                  {room.hidden ? 'Hidden' : 'Shown'}
+                </button>
+              </div>
+            );
+          })}
+          {Object.values(state.speakers).map((speaker) => (
+            <label className="row" key={speaker.id}>
+              {speaker.name} speaker is in
+              <select
+                value={state.rooms.find((r) => r.speakerIds.includes(speaker.id))?.id ?? ''}
+                onChange={(e) =>
+                  run(async () => void (await call('speakers/assign', { speakerId: speaker.id, roomId: e.target.value })))
+                }
+              >
+                {state.rooms.map((room) => (
+                  <option key={room.id} value={room.id}>{room.name}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+          {state.rooms.filter((r) => r.id.startsWith('extra-') && !hueRooms.has(r.id)).map((room) => (
+            <div className="row" key={room.id}>
+              <span>{room.name}</span>
+              <button onClick={() => run(async () => void (await call('rooms/remove', { roomId: room.id })))}>Remove</button>
+            </div>
+          ))}
+          <form className="row" onSubmit={addRoom}>
+            <input value={roomName} maxLength={40} placeholder="New room without lights" onChange={(e) => setRoomName(e.target.value)} />
+            <button disabled={!roomName.trim()}>Add</button>
+          </form>
+        </section>
+
+        <section className="card">
+          <h2>Limits</h2>
+          <label className="row">
+            Loudest volume
+            <input type="number" min={10} max={100} value={settings.maxVolume} onChange={(e) => setSettings({ ...settings, maxVolume: Number(e.target.value) })} />
+          </label>
+          <button disabled={busy} onClick={() => run(async () => { await call('settings', settings); setMessage('Saved.'); })}>
+            Save
+          </button>
+          {state.integrations.lights.mock && (
+            <>
+              <h2>Demo controls</h2>
+              <button onClick={() => run(async () => { await call('mock/toggle-offline'); setMessage('Kitchen switched between online and offline.'); })}>
+                Kitchen offline / online
+              </button>
+              <button onClick={() => run(async () => { await call('mock/fail-next'); setMessage('The next command will fail.'); })}>
+                Make next command fail
+              </button>
+            </>
+          )}
+        </section>
+
+        <section className="card">
+          <h2>Weather</h2>
+          <p>{state.weather && !state.weather.mock ? `Showing ${state.weather.place}.` : 'Showing demo weather.'}</p>
+          <form
+            className="row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void run(async () => setPlaces(await call('weather/search', { name: town })));
+            }}
+          >
+            <input value={town} maxLength={60} placeholder="Your town" onChange={(e) => setTown(e.target.value)} />
+            <button disabled={busy || town.trim().length < 2}>Search</button>
+          </form>
+          {places?.length === 0 && <p>No town found.</p>}
+          {places?.map((place) => (
+            <button
+              key={`${place.latitude},${place.longitude}`}
+              onClick={() =>
+                run(async () => {
+                  await call('weather/choose', place);
+                  setPlaces(undefined);
+                  setMessage(`Weather set to ${place.name}.`);
+                })
+              }
+            >
+              {place.name}, {place.region}
+            </button>
+          ))}
+          <p className="note">Weather data by Open-Meteo.com (CC BY 4.0). Town search based on GeoNames.</p>
+        </section>
+      </div>
+      {!hub.connected && <p>Offline</p>}
+    </main>
+  );
+}

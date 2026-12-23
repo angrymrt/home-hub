@@ -1,0 +1,29 @@
+// One adapter per integration. A Home Assistant adapter would implement the same interfaces.
+import type { FoundDevice, IntegrationStatus, LightGroup, Speaker } from '../../../shared/model.ts';
+
+export interface Adapter {
+  start(): Promise<void>;
+  stop(): Promise<void>;
+  status(): IntegrationStatus;
+  /** Calls back after anything in the adapter's state changed. */
+  onChange(listener: () => void): void;
+  discover(): Promise<FoundDevice[]>;
+}
+
+/** Commands resolve once the device accepted them and the adapter's own state reflects it. */
+export interface LightsAdapter extends Adapter {
+  groups(): LightGroup[];
+  setGroup(id: string, patch: { on?: boolean; brightness?: number }): Promise<void>;
+  activateScene(groupId: string, sceneId: string): Promise<void>;
+  allOff(): Promise<void>;
+  /** Looks up a bridge at a typed-in address, for when the search finds nothing. */
+  probe(address: string): Promise<FoundDevice>;
+  pair(deviceId: string): Promise<{ paired: boolean; message: string }>;
+}
+
+export interface AudioAdapter extends Adapter {
+  speakers(): Speaker[];
+  setSpeaker(id: string, patch: { power?: boolean; volume?: number; input?: string }): Promise<void>;
+  /** An empty member list dissolves the group. */
+  setGroup(masterId: string, memberIds: string[]): Promise<void>;
+}

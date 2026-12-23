@@ -1,0 +1,70 @@
+import { randomUUID } from 'node:crypto';
+import type { Hub } from './core/hub.ts';
+
+export type SetupRoutes = Record<string, (body: Record<string, unknown>) => Promise<unknown>>;
+
+const text = (value: unknown, max = 40): string => {
+  if (typeof value !== 'string' || !value.trim() || value.length > max) throw new Error('Invalid value');
+  return value.trim();
+};
+
+export function setupRoutes(hub: Hub): SetupRoutes {
+  const done = () => {
+    hub.changed();
+    return { ok: true };
+  };
+  return {
+    'lights/discover': () => hub.lights.discover(),
+    'lights/probe': (body) => hub.lights.probe(text(body.address, 15)),
+    'lights/pair': (body) => hub.lights.pair(text(body.deviceId, 100)),
+    'audio/discover': () => hub.audio.discover(),
+    'rooms/add': async (body) => {
+      const { extraRooms } = hub.config.current;
+      hub.config.update({ extraRooms: [...extraRooms, { id: `extra-${randomUUID()}`, name: text(body.name) }] });
+      return done();
+    },
+    'rooms/remove': async (body) => {
+      const id = text(body.roomId, 100);
+      hub.config.update({ extraRooms: hub.config.current.extraRooms.filter((r) => r.id !== id) });
+      return done();
+    },
+    'rooms/order': async (body) => {
+      if (!Array.isArray(body.ids) || body.ids.length > 200) throw new Error('Invalid value');
+      hub.config.update({ roomOrder: body.ids.map((id) => text(id, 100)) });
+      return done();
+    },
+    'rooms/visibility': async (body) => {
+      const id = text(body.roomId, 100);
+      if (typeof body.hidden !== 'boolean') throw new Error('Invalid value');
+      const others = hub.config.current.hiddenRooms.filter((r) => r !== id);
+      hub.config.update({ hiddenRooms: body.hidden ? [...others, id] : others });
+      return done();
+    },
+    'speakers/assign': async (body) => {
+      const speakerRooms = { ...hub.config.current.speakerRooms };
+      const speakerId = text(body.speakerId, 100);
+      if (body.roomId) speakerRooms[speakerId] = text(body.roomId, 100);
+      else delete speakerRooms[speakerId];
+      hub.config.update({ speakerRooms });
+      return done();
+    },
+    'weather/search': (body) => hub.weather.search(text(body.name, 60)),
+    'weather/choose': async (body) => {
+      const { latitude, longitude } = body;
+      if (typeof latitude !== 'number' || typeof longitude !== 'number' || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+        throw new Error('Invalid place');
+      }
+      hub.config.update({ place: { name: text(body.name, 100), latitude, longitude } });
+      void hub.weather.refresh();
+      return done();
+    },
+    settings: async (body) => {
+      const maxVolume = Number(body.maxVolume);
+      if (!Number.isInteger(maxVolume) || maxVolume < 10 || maxVolume > 100) {
+        throw new Error('Maximum volume must be between 10 and 100');
+      }
+      hub.config.update({ settings: { maxVolume } });
+      return done();
+    },
+  };
+}

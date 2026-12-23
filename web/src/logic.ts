@@ -1,0 +1,97 @@
+// UI logic without React or the DOM, so it can be tested with node:test.
+import { applyCommand, commandKey, type Command, type CommandResult } from '../../shared/commands.ts';
+import type { HubState, Room } from '../../shared/model.ts';
+
+/** What the screen shows: the backend's state plus everything still waiting for confirmation. */
+export const viewOf = (state: HubState, pending: Command[]): HubState => pending.reduce(applyCommand, state);
+
+/** Ids of the light groups and speakers a command touches, used to mark them when it fails. */
+export function targetsOf(c: Command): string[] {
+  switch (c.type) {
+    case 'lights.set':
+    case 'scene.activate':
+      return [c.lightGroupId];
+    case 'speaker.set':
+      return [c.speakerId];
+    case 'speaker.group':
+      return [c.masterId, ...c.memberIds];
+    case 'all.off':
+      return [];
+  }
+}
+
+/** Brightness for a touch at height y on a vertical bar: bottom is 1, top is 100. */
+export function levelAt(y: number, top: number, height: number): number {
+  return Math.min(100, Math.max(1, Math.round(((top + height - y) / height) * 100)));
+}
+
+/**
+ * Sends commands one at a time per key. While one is on its way, only the newest
+ * follow-up is kept, so dragging a slider does not flood a device.
+ */
+export class CommandQueue {
+  #slots = new Map<string, { sending: Command; next?: Command }>();
+  #post: (c: Command) => Promise<CommandResult | { ok: false; error: string }>;
+  #onChange: () => void;
+  #onResult: (c: Command, result: CommandResult | { ok: false; error: string }) => void;
+
+  constructor(
+    post: (c: Command) => Promise<CommandResult | { ok: false; error: string }>,
+    onChange: () => void,
+    onResult: (c: Command, result: CommandResult | { ok: false; error: string }) => void,
+  ) {
+    this.#post = post;
+    this.#onChange = onChange;
+    this.#onResult = onResult;
+  }
+
+  pending(): Command[] {
+    return [...this.#slots.values()].flatMap((s) => (s.next ? [s.sending, s.next] : [s.sending]));
+  }
+
+  send(command: Command): void {
+    const key = commandKey(command);
+    const slot = this.#slots.get(key);
+    if (slot) slot.next = command;
+    else {
+      this.#slots.set(key, { sending: command });
+      void this.#drain(key);
+    }
+    this.#onChange();
+  }
+
+  async #drain(key: string): Promise<void> {
+    const slot = this.#slots.get(key)!;
+    for (;;) {
+      const command = slot.sending;
+      const result = await this.#post(command).catch(() => ({ ok: false as const, error: 'No connection to the panel service' }));
+      // A failure also drops the queued follow-up: the screen rolls back to what is real.
+      const next = result.ok ? slot.next : undefined;
+      slot.next = undefined;
+      if (next) slot.sending = next;
+      else this.#slots.delete(key);
+      this.#onResult(command, result);
+      this.#onChange();
+      if (!next) return;
+    }
+  }
+}
+
+/**
+ * Which zones sit as buttons inside a room's tile, and which rooms and zones get a tile.
+ * A zone keeps its own tile if it spans rooms, has a speaker, or its room is hidden.
+ */
+export function dashboardOf(rooms: Room[]): { room: Room; zones: Room[] }[] {
+  const shown = rooms.filter((r) => !r.hidden);
+  const holds = (parent: Room, zone: Room) => zone.parentId === parent.id && zone.speakerIds.length === 0;
+  return shown
+    .filter((r) => !shown.some((parent) => holds(parent, r)))
+    .map((room) => ({ room, zones: shown.filter((zone) => holds(room, zone)) }));
+}
+
+/** Swaps a tile with the tile before (-1) or after (+1) it, returning the new order of all rooms. */
+export function moveTile(all: string[], tiles: string[], id: string, step: -1 | 1): string[] {
+  const other = tiles[tiles.indexOf(id) + step];
+  if (!tiles.includes(id) || other === undefined) return all;
+  return all.map((current) => (current === id ? other : current === other ? id : current));
+}

@@ -1,0 +1,93 @@
+import { createReadStream, statSync } from 'node:fs';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { extname, join, resolve, sep } from 'node:path';
+import type { HubState } from '../../shared/model.ts';
+import { parseCommand, type Hub } from './core/hub.ts';
+import { log } from './core/log.ts';
+import type { SetupRoutes } from './setup.ts';
+
+export interface HttpOptions {
+  hub: Hub;
+  setup: SetupRoutes;
+  webDir: string;
+  /** Extra origins allowed during development (the Vite server). */
+  devOrigins?: string[];
+}
+
+const types: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+};
+
+const send = (res: ServerResponse, status: number, body: unknown) => {
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(body));
+};
+
+async function readBody(req: IncomingMessage): Promise<unknown> {
+  let body = '';
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > 16_384) throw new Error('Request too large');
+  }
+  return JSON.parse(body || '{}');
+}
+
+/** Rejects requests that other websites or DNS rebinding could make the browser send. */
+export function isAllowed(req: IncomingMessage, port: number, devOrigins: string[] = []): boolean {
+  const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
+  if (!hosts.includes(req.headers.host ?? '')) return false;
+  const { origin } = req.headers;
+  if (origin && !devOrigins.includes(origin) && !hosts.some((h) => origin === `http://${h}`)) return false;
+  return req.method !== 'POST' || req.headers['content-type'] === 'application/json';
+}
+
+export function createHttpServer({ hub, setup, webDir, devOrigins }: HttpOptions): Server {
+  const root = resolve(webDir);
+  const server = createServer(async (req, res) => {
+    try {
+      const port = (server.address() as { port: number }).port;
+      if (!isAllowed(req, port, devOrigins)) return send(res, 403, { error: 'Forbidden' });
+      const { pathname } = new URL(req.url ?? '/', 'http://localhost');
+
+      if (req.method === 'GET' && pathname === '/api/health') return send(res, 200, { ok: true });
+      if (req.method === 'GET' && pathname === '/api/state') return send(res, 200, hub.state());
+      if (req.method === 'GET' && pathname === '/api/events') return stream(req, res, hub);
+      if (req.method === 'POST' && pathname === '/api/command') {
+        const command = parseCommand(await readBody(req));
+        return send(res, 200, await hub.execute(command));
+      }
+      if (req.method === 'POST' && pathname.startsWith('/api/setup/')) {
+        const handler = setup[pathname.slice('/api/setup/'.length)];
+        if (!handler) return send(res, 404, { error: 'Not found' });
+        return send(res, 200, await handler((await readBody(req)) as Record<string, unknown>));
+      }
+      if (req.method !== 'GET' || pathname.startsWith('/api/')) return send(res, 404, { error: 'Not found' });
+
+      let file = join(root, pathname === '/' ? 'index.html' : pathname);
+      if (!file.startsWith(root + sep) || !statSync(file, { throwIfNoEntry: false })?.isFile()) {
+        return send(res, 404, { error: 'Not found. Run "npm run build" first.' });
+      }
+      res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
+      createReadStream(file).pipe(res);
+    } catch (error) {
+      log(`${req.method} ${req.url} failed: ${(error as Error).message}`);
+      if (!res.headersSent) send(res, 400, { error: (error as Error).message });
+    }
+  });
+  return server;
+}
+
+function stream(req: IncomingMessage, res: ServerResponse, hub: Hub): void {
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
+  const push = (state: HubState) => res.write(`data: ${JSON.stringify(state)}\n\n`);
+  push(hub.state());
+  const unsubscribe = hub.subscribe(push);
+  const heartbeat = setInterval(() => res.write(': ping\n\n'), 20_000);
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    unsubscribe();
+  });
+}

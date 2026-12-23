@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "panel",
+      "runtimeExecutable": "C:/Program Files/nodejs/node.exe",
+      "runtimeArgs": ["server/src/main.ts", "--mock"],
+      "port": 8787
+    },
+    {
+      "name": "panel-real",
+      "runtimeExecutable": "C:/Program Files/nodejs/node.exe",
+      "runtimeArgs": ["server/src/main.ts"],
+      "port": 8787
+    }
+  ]
+}

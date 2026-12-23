@@ -1,0 +1,59 @@
+import { useEffect, useState } from 'react';
+import { Home } from './screens/Home.tsx';
+import { Idle } from './screens/Idle.tsx';
+import { RoomScreen } from './screens/RoomScreen.tsx';
+import { Setup } from './screens/Setup.tsx';
+import { useHub } from './useHub.ts';
+
+const IDLE_AFTER_MS = 120_000;
+
+export type Screen = { name: 'home' } | { name: 'setup' } | { name: 'room'; roomId: string };
+
+export function App() {
+  const hub = useHub();
+  const [screen, setScreen] = useState<Screen>({ name: 'home' });
+  const [now, setNow] = useState(() => new Date());
+  const [lastTouch, setLastTouch] = useState(() => Date.now());
+
+  useEffect(() => {
+    const tick = window.setInterval(() => setNow(new Date()), 1000);
+    const touch = () => setLastTouch(Date.now());
+    window.addEventListener('pointerdown', touch);
+    window.addEventListener('pointermove', touch);
+    window.addEventListener('keydown', touch);
+    return () => {
+      window.clearInterval(tick);
+      window.removeEventListener('pointerdown', touch);
+      window.removeEventListener('pointermove', touch);
+      window.removeEventListener('keydown', touch);
+    };
+  }, []);
+
+  const idle = now.getTime() - lastTouch > IDLE_AFTER_MS;
+  useEffect(() => {
+    if (idle) setScreen({ name: 'home' });
+  }, [idle]);
+
+  const { state } = hub;
+  if (!state) return <main className="loading">Starting…</main>;
+
+  const room = screen.name === 'room' ? state.rooms.find((r) => r.id === screen.roomId) : undefined;
+  return (
+    <>
+      {!hub.connected && <div className="banner">Lost the connection to the panel service. Reconnecting…</div>}
+      {screen.name === 'setup' ? (
+        <Setup hub={hub} state={state} onBack={() => setScreen({ name: 'home' })} />
+      ) : room ? (
+        <RoomScreen hub={hub} state={state} room={room} onBack={() => setScreen({ name: 'home' })} />
+      ) : (
+        <Home hub={hub} state={state} now={now} open={setScreen} />
+      )}
+      {hub.error && (
+        <div className="toast" role="alert">
+          That did not work: {hub.error}
+        </div>
+      )}
+      {idle && <Idle now={now} weather={state.weather} onWake={() => setLastTouch(Date.now())} />}
+    </>
+  );
+}
