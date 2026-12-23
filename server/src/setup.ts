@@ -9,6 +9,21 @@ const text = (value: unknown, max = 40): string => {
   return value.trim();
 };
 
+const hexColour = (value: unknown): string => {
+  const colour = text(value, 7);
+  if (!/^#[0-9a-f]{6}$/i.test(colour)) throw new Error('Invalid value');
+  return colour;
+};
+
+/** An address that was pasted: it has to be the right kind, and work. */
+async function checkedFeed(hub: Hub, feed: { id: string; name: string; colour: string; url: string }) {
+  const url = feedUrl(feed.url);
+  const wrong = wrongGoogleAddress(url);
+  if (wrong) throw new Error(wrong);
+  await hub.calendar.read({ ...feed, url });
+  return { ...feed, url };
+}
+
 export function setupRoutes(hub: Hub): SetupRoutes {
   const done = () => {
     hub.changed();
@@ -76,14 +91,21 @@ export function setupRoutes(hub: Hub): SetupRoutes {
       return done();
     },
     'calendar/add': async (body) => {
-      const colour = text(body.colour, 7);
-      if (!/^#[0-9a-f]{6}$/i.test(colour)) throw new Error('Invalid value');
+      const colour = hexColour(body.colour);
       if (hub.secrets.calendars.length >= 8) throw new Error('Invalid value');
-      const feed = { id: `cal-${randomUUID()}`, name: text(body.name, 30), colour, url: feedUrl(text(body.url, 600)) };
-      const wrong = wrongGoogleAddress(feed.url);
-      if (wrong) throw new Error(wrong);
-      await hub.calendar.read(feed); // refuse an address that does not work
+      const feed = await checkedFeed(hub, { id: `cal-${randomUUID()}`, name: text(body.name, 30), colour, url: text(body.url, 600) });
       hub.secrets.saveCalendars([...hub.secrets.calendars, feed]);
+      await hub.calendar.refresh();
+      return done();
+    },
+    'calendar/update': async (body) => {
+      const id = text(body.calendarId, 100);
+      const current = hub.secrets.calendars.find((c) => c.id === id);
+      if (!current) throw new Error('Invalid value');
+      const changed = { ...current, name: text(body.name, 30), colour: hexColour(body.colour) };
+      // An empty address keeps the current one, which the browser never gets to see.
+      const next = body.url ? await checkedFeed(hub, { ...changed, url: text(body.url, 600) }) : changed;
+      hub.secrets.saveCalendars(hub.secrets.calendars.map((c) => (c.id === id ? next : c)));
       await hub.calendar.refresh();
       return done();
     },

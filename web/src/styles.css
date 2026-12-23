@@ -282,3 +282,7 @@ button.waste { background: transparent; min-height: 76px; padding: 0 12px; }
 
 .error { background: var(--danger); color: #fff; border-radius: 12px; padding: 12px 14px; font-size: 0.95rem; }
 input[aria-invalid='true'] { outline: 2px solid var(--danger); }
+
+.row .name { min-width: 0; overflow-wrap: anywhere; }
+button.icon { flex: none; min-width: 56px; padding: 0 14px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+button.icon.confirm { background: var(--danger); color: #fff; }

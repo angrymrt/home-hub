@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import { MockAudio } from '../src/adapters/mock/audio.ts';
+import { MockLights } from '../src/adapters/mock/lights.ts';
+import { ConfigStore } from '../src/core/config.ts';
+import { Hub } from '../src/core/hub.ts';
+import { SecretStore } from '../src/core/secrets.ts';
+import { setupRoutes } from '../src/setup.ts';
 import { eventsBetween } from '../src/adapters/calendar/ics.ts';
 import { CalendarService, feedUrl, wrongGoogleAddress } from '../src/adapters/calendar/service.ts';
 
@@ -66,4 +72,14 @@ it('says which wrong Google address was pasted', () => {
   assert.match(wrongGoogleAddress('https://apidata.googleusercontent.com/caldav/v2/x/events')!, /CalDAV/);
   assert.equal(wrongGoogleAddress(`${google}/ical/a%40b.com/private-0123abc/basic.ics`), undefined);
   assert.equal(wrongGoogleAddress('https://example.com/family.ics'), undefined);
+});
+
+it('edits a calendar, keeping the address when none is given', async () => {
+  const secrets = new SecretStore();
+  secrets.saveCalendars([{ id: 'c', name: 'Old', colour: '#000000', url: 'https://example.com/secret.ics' }]);
+  const hub = new Hub(new MockLights(0), new MockAudio(0), new ConfigStore(), 1000, secrets);
+  hub.calendar.refresh = async () => {};
+  await setupRoutes(hub)['calendar/update']!({ calendarId: 'c', name: 'New', colour: '#4f8cff', url: '' });
+  assert.deepEqual(secrets.calendars, [{ id: 'c', name: 'New', colour: '#4f8cff', url: 'https://example.com/secret.ics' }]);
+  await assert.rejects(setupRoutes(hub)['calendar/update']!({ calendarId: 'c', name: 'New', colour: '#4f8cff', url: 'http://x.example' }), /iCal address/);
 });

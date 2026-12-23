@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { FoundDevice, HubState, WasteMatch } from '../../../shared/model.ts';
 import { t } from '../i18n.ts';
+import { PencilIcon, TrashIcon } from './icons.tsx';
 import { dashboardOf, moveTile } from '../logic.ts';
 import { post, type Hub } from '../useHub.ts';
 
@@ -16,6 +17,8 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
   const [feed, setFeed] = useState({ name: '', url: '', colour: colours[0]! });
   const [feedError, setFeedError] = useState('');
   const [showAddress, setShowAddress] = useState(false);
+  const [editing, setEditing] = useState<string>(); // calendar id
+  const [removing, setRemoving] = useState<string>();
   const [postcode, setPostcode] = useState('');
   const [houseNumber, setHouseNumber] = useState('');
   const [homes, setHomes] = useState<WasteMatch[]>();
@@ -34,6 +37,12 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
     } finally {
       setBusy(false);
     }
+  };
+  const closeForm = () => {
+    setEditing(undefined);
+    setFeed({ name: '', url: '', colour: colours[0]! });
+    setFeedError('');
+    setShowAddress(false);
   };
   const call = <T,>(route: string, body: unknown = {}) => post<T>(`/api/setup/${route}`, body, 30_000);
 
@@ -239,8 +248,33 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
               <div className="row" key={source.id}>
                 <span className="dot" style={{ background: source.colour }} />
                 <span className="name">{source.name}{!source.online && ` (${t('offline')})`}</span>
-                <button disabled={busy} onClick={() => run(async () => void (await call('calendar/remove', { calendarId: source.id })))}>
-                  {t('Remove')}
+                <button
+                  className="icon"
+                  disabled={busy}
+                  aria-label={t('Edit {name}', { name: source.name })}
+                  onClick={() => {
+                    closeForm();
+                    setRemoving(undefined);
+                    setEditing(source.id);
+                    setFeed({ name: source.name, url: '', colour: source.colour });
+                  }}
+                >
+                  <PencilIcon />
+                </button>
+                {/* Removing takes a second tap: the address would have to be copied from Google again. */}
+                <button
+                  className={removing === source.id ? 'icon confirm' : 'icon'}
+                  disabled={busy}
+                  aria-label={t('Remove {name}', { name: source.name })}
+                  onClick={() => {
+                    if (removing !== source.id) return setRemoving(source.id);
+                    setRemoving(undefined);
+                    if (editing === source.id) closeForm();
+                    void run(async () => void (await call('calendar/remove', { calendarId: source.id })));
+                  }}
+                >
+                  <TrashIcon />
+                  {removing === source.id && <span>{t('Sure?')}</span>}
                 </button>
               </div>
             ))}
@@ -252,14 +286,17 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
               setFeedError('');
               void run(async () => {
                 try {
-                  await call('calendar/add', feed);
+                  if (editing) await call('calendar/update', { calendarId: editing, ...feed });
+                  else await call('calendar/add', feed);
                 } catch (error) {
                   // Shown by the form: the message at the top of the page may be out of view.
                   setFeedError((error as Error).message);
                   return;
                 }
-                setFeed({ name: '', url: '', colour: colours[(colours.indexOf(feed.colour) + 1) % colours.length]! });
-                setMessage(t('Calendar added.'));
+                const colour = colours[(colours.indexOf(feed.colour) + 1) % colours.length]!;
+                setMessage(editing ? t('Saved.') : t('Calendar added.'));
+                closeForm();
+                setFeed({ name: '', url: '', colour });
               });
             }}
           >
@@ -270,7 +307,7 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
                 autoComplete="off"
                 value={feed.url}
                 maxLength={600}
-                placeholder={t('Secret iCal address')}
+                placeholder={editing ? t('New address (leave empty to keep)') : t('Secret iCal address')}
                 aria-invalid={!!feedError}
                 onChange={(e) => {
                   setFeed({ ...feed, url: e.target.value });
@@ -294,7 +331,14 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
                 />
               ))}
             </div>
-            <button disabled={busy || !feed.name.trim() || !feed.url.trim()}>{busy ? t('Working…') : t('Add')}</button>
+            <button disabled={busy || !feed.name.trim() || (!editing && !feed.url.trim())}>
+              {busy ? t('Working…') : editing ? t('Save') : t('Add')}
+            </button>
+            {editing && (
+              <button type="button" onClick={closeForm}>
+                {t('Cancel')}
+              </button>
+            )}
             {feedError && <p className="error" role="alert">{t(feedError)}</p>}
           </form>
           <label className="row">

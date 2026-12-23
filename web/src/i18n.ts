@@ -106,6 +106,11 @@ const nl: Record<string, string> = {
   'In Google Calendar on a computer: Settings, pick the calendar, "Integrate calendar", copy the "Secret address in iCal format". Keep that address private.':
     'In Google Agenda op een computer: Instellingen, kies de agenda, "Agenda integreren", kopieer het "Geheime adres in iCal-indeling". Houd dat adres privé.',
   'Calendar added.': 'Agenda toegevoegd.',
+  'Edit {name}': '{name} bewerken',
+  'Remove {name}': '{name} verwijderen',
+  'Sure?': 'Zeker?',
+  'Cancel': 'Annuleren',
+  'New address (leave empty to keep)': 'Nieuw adres (leeg laten om te behouden)',
   'Show': 'Tonen',
   'Hide': 'Verbergen',
   'That is the CalDAV address. Copy the "Secret address in iCal format" instead.': 'Dat is het CalDAV-adres. Kopieer het "Geheime adres in iCal-indeling".',
