@@ -3,6 +3,8 @@ import { join, resolve } from 'node:path';
 import { HueLights } from './adapters/hue/adapter.ts';
 import { MockAudio } from './adapters/mock/audio.ts';
 import { MockLights } from './adapters/mock/lights.ts';
+import { MockScreen } from './adapters/mock/screen.ts';
+import { WindowsScreen } from './adapters/screen/windows.ts';
 import { YamahaAudio } from './adapters/yamaha/adapter.ts';
 import { ConfigStore } from './core/config.ts';
 import { Hub } from './core/hub.ts';
@@ -36,8 +38,11 @@ if (demo) {
 }
 await hub.start();
 
+const screen = !demo && process.platform === 'win32' ? new WindowsScreen(join(dataDir, 'screen.json')) : new MockScreen();
+
 const server = createHttpServer({
   hub,
+  screen,
   setup: { ...setupRoutes(hub), ...demoRoutes },
   webDir: join(root, 'web/dist'),
   devOrigins: process.env.HOME_HUB_DEV ? ['http://127.0.0.1:5173', 'http://localhost:5173'] : [],

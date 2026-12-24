@@ -8,7 +8,8 @@ import { WasteScreen } from './screens/Waste.tsx';
 import { SunScreen } from './screens/SunScreen.tsx';
 import { Setup } from './screens/Setup.tsx';
 import { setLanguage, t } from './i18n.ts';
-import { useHub } from './useHub.ts';
+import { isNight } from './logic.ts';
+import { post, useHub } from './useHub.ts';
 
 const IDLE_AFTER_MS = 120_000;
 
@@ -38,6 +39,12 @@ export function App() {
   useEffect(() => {
     if (idle) setScreen({ name: 'home' });
   }, [idle]);
+
+  // Also runs on load and on reconnecting, which undoes a dimming that was left behind.
+  const night = idle && isNight(now);
+  useEffect(() => {
+    if (hub.connected) post('/api/screen', { dimmed: night }).catch(() => {});
+  }, [night, hub.connected]);
 
   const { state } = hub;
   // Set before anything renders, so every screen below reads the chosen language.
@@ -74,7 +81,7 @@ export function App() {
           {t('That did not work: {error}', { error: t(hub.error) })}
         </div>
       )}
-      {idle && <Idle now={now} weather={state.weather} waste={state.waste} onWake={() => setLastTouch(Date.now())} />}
+      {idle && <Idle night={night} now={now} weather={state.weather} waste={state.waste} onWake={() => setLastTouch(Date.now())} />}
     </>
   );
 }

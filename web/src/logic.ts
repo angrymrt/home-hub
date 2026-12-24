@@ -155,6 +155,9 @@ export interface AgendaItem {
   end: Date;
 }
 
+/** From midnight until 7:00 the resting panel is black, with the backlight at its lowest. */
+export const isNight = (now: Date) => now.getHours() < 7;
+
 /** "YYYY-MM-DD" as midnight here, not in UTC. */
 const localDay = (date: string) => new Date(`${date}T00:00:00`);
 

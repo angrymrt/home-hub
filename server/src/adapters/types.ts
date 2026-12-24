@@ -41,3 +41,9 @@ export interface AudioAdapter extends Adapter {
   add(deviceId: string): Promise<void>;
   remove(deviceId: string): Promise<void>;
 }
+
+/** The panel's own screen. */
+export interface ScreenAdapter {
+  /** Lowest brightness while true; the earlier brightness again when false. */
+  setDimmed(dimmed: boolean): Promise<void>;
+}

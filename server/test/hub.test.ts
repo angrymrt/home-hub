@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { MockAudio } from '../src/adapters/mock/audio.ts';
 import { MockLights } from '../src/adapters/mock/lights.ts';
+import { MockScreen } from '../src/adapters/mock/screen.ts';
 import { ConfigStore } from '../src/core/config.ts';
 import { Hub, parseCommand } from '../src/core/hub.ts';
 import { redact, registerSecret } from '../src/core/log.ts';
@@ -100,7 +101,7 @@ describe('logging', () => {
 
 describe('http', async () => {
   const { hub } = makeHub();
-  const server = createHttpServer({ hub, setup: setupRoutes(hub), webDir: import.meta.dirname });
+  const server = createHttpServer({ hub, setup: setupRoutes(hub), screen: new MockScreen(), webDir: import.meta.dirname });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   after(() => server.close());
   const { port } = server.address() as { port: number };

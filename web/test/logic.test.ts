@@ -3,7 +3,7 @@ import { it } from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import type { Command, CommandResult } from '../../shared/commands.ts';
 import type { HubState } from '../../shared/model.ts';
-import { CommandQueue, agendaOf, beaufort, dayLabel, dashboardOf, levelAt, moveTo, sizeFor, project, tilesFor, viewOf, volumeAt, sunState } from '../src/logic.ts';
+import { CommandQueue, agendaOf, beaufort, dayLabel, dashboardOf, levelAt, moveTo, sizeFor, project, tilesFor, viewOf, volumeAt, sunState, isNight } from '../src/logic.ts';
 
 const state: HubState = {
   rev: 1,
@@ -123,4 +123,9 @@ it('drags a tile to the place of another, in either direction', () => {
 
 it('turns a dragged corner into a size that fits the grid', () => {
   assert.deepEqual([sizeFor(0.2, 0.4), sizeFor(2.4, 2.6), sizeFor(9, 9)], [{ w: 1, h: 1 }, { w: 2, h: 3 }, { w: 4, h: 6 }]);
+});
+
+it('night runs from midnight until 7:00', () => {
+  const at = (hours: number, minutes = 0) => isNight(new Date(2026, 0, 5, hours, minutes));
+  assert.deepEqual([at(23, 59), at(0), at(6, 59), at(7)], [false, true, true, false]);
 });

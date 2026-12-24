@@ -5,10 +5,11 @@ import { dayLabel } from '../logic.ts';
 import { WeatherWidget } from './WeatherWidget.tsx';
 
 /** Waking uses the click, not the touch-down, so the first tap never presses something underneath. */
-export function Idle({ now, weather, waste, onWake }: { now: Date; weather?: Weather; waste?: Waste; onWake: () => void }) {
+export function Idle({ night, now, weather, waste, onWake }: { night: boolean; now: Date; weather?: Weather; waste?: Waste; onWake: () => void }) {
   // On the dimmed screen only the evening reminder is worth showing.
   const next = waste && nextPickup(waste, now);
   const remind = next && dayLabel(next.date, now) === 'Tomorrow';
+  if (night) return <button className="idle night" onClick={onWake} />;
   return (
     <button className="idle" onClick={onWake}>
       <span className="idle-time">{clock(now)}</span>

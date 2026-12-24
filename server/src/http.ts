@@ -2,6 +2,7 @@ import { createReadStream, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import type { HubState } from '../../shared/model.ts';
+import type { ScreenAdapter } from './adapters/types.ts';
 import { imageType } from './adapters/weather/radar.ts';
 import { parseCommand, type Hub } from './core/hub.ts';
 import { log } from './core/log.ts';
@@ -10,6 +11,7 @@ import type { SetupRoutes } from './setup.ts';
 export interface HttpOptions {
   hub: Hub;
   setup: SetupRoutes;
+  screen: ScreenAdapter;
   webDir: string;
   /** Extra origins allowed during development (the Vite server). */
   devOrigins?: string[];
@@ -45,7 +47,7 @@ export function isAllowed(req: IncomingMessage, port: number, devOrigins: string
   return req.method !== 'POST' || req.headers['content-type'] === 'application/json';
 }
 
-export function createHttpServer({ hub, setup, webDir, devOrigins }: HttpOptions): Server {
+export function createHttpServer({ hub, setup, screen, webDir, devOrigins }: HttpOptions): Server {
   const root = resolve(webDir);
   const server = createServer(async (req, res) => {
     try {
@@ -91,6 +93,12 @@ export function createHttpServer({ hub, setup, webDir, devOrigins }: HttpOptions
       if (req.method === 'POST' && pathname === '/api/command') {
         const command = parseCommand(await readBody(req));
         return send(res, 200, await hub.execute(command));
+      }
+      if (req.method === 'POST' && pathname === '/api/screen') {
+        const body = (await readBody(req)) as Record<string, unknown>;
+        if (typeof body?.dimmed !== 'boolean') return send(res, 400, { error: 'Expected dimmed' });
+        await screen.setDimmed(body.dimmed);
+        return send(res, 200, { ok: true });
       }
       if (req.method === 'POST' && pathname.startsWith('/api/setup/')) {
         const handler = setup[pathname.slice('/api/setup/'.length)];
