@@ -100,6 +100,13 @@ export function createHttpServer({ hub, setup, screen, webDir, devOrigins }: Htt
         await screen.setDimmed(body.dimmed);
         return send(res, 200, { ok: true });
       }
+      if (req.method === 'POST' && pathname === '/api/radio/menu') {
+        const body = (await readBody(req)) as Record<string, unknown>;
+        const place = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 65_000 ? v : undefined);
+        if (typeof body?.speakerId !== 'string') return send(res, 400, { error: 'Unknown speaker' });
+        const step = { offset: place(body.offset), open: place(body.open), back: body.back === true, top: body.top === true };
+        return send(res, 200, await hub.audio.browseRadio(body.speakerId, step));
+      }
       if (req.method === 'POST' && pathname.startsWith('/api/setup/')) {
         const handler = setup[pathname.slice('/api/setup/'.length)];
         if (!handler) return send(res, 404, { error: 'Not found' });

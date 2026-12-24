@@ -45,6 +45,13 @@ export function parseCommand(input: unknown): Command {
       if (action !== 'play' && action !== 'pause' && action !== 'previous' && action !== 'next') return fail();
       return { type: c.type, speakerId: text(c.speakerId), action };
     }
+    case 'speaker.favourite':
+      return { type: c.type, speakerId: text(c.speakerId), remove: num(c.remove) };
+    case 'speaker.pick': {
+      const index = num(c.index);
+      if (index === undefined || !Number.isInteger(index) || index < 0) return fail();
+      return { type: c.type, speakerId: text(c.speakerId), index };
+    }
     case 'speaker.group':
       return {
         type: c.type,
@@ -220,6 +227,10 @@ export class Hub {
       }
       case 'speaker.playback':
         return this.audio.setPlayback(c.speakerId, c.action);
+      case 'speaker.favourite':
+        return this.audio.setFavourite(c.speakerId, c.remove);
+      case 'speaker.pick':
+        return this.audio.playRadio(c.speakerId, c.index);
       case 'speaker.group': {
         const members = [...new Set(c.memberIds)].filter((id) => id !== c.masterId);
         return this.audio.setGroup(c.masterId, members);

@@ -29,6 +29,25 @@ export interface Station {
   name: string;
 }
 
+/** One page of a speaker's radio menu. */
+export interface RadioMenu {
+  title: string;
+  /** 0 is the top. */
+  depth: number;
+  /** Position of the first item in the whole list, and the list's length. */
+  offset: number;
+  total: number;
+  items: { index: number; name: string; folder: boolean; playable: boolean }[];
+}
+
+/** Where to go in the menu; without `open`, `back` or `top`, just show the page at `offset`. */
+export interface RadioStep {
+  offset?: number;
+  open?: number;
+  back?: boolean;
+  top?: boolean;
+}
+
 export interface Speaker {
   id: string;
   name: string;

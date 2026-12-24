@@ -1,8 +1,8 @@
 import type { Speaker } from '../../../shared/model.ts';
 import { t } from '../i18n.ts';
-import { playedAt } from '../logic.ts';
+import { playedAt, stationBeside } from '../logic.ts';
 import type { Hub } from '../useHub.ts';
-import { NextIcon, PauseIcon, PlayIcon, PreviousIcon } from './icons.tsx';
+import { NextIcon, PauseIcon, PlayIcon, PreviousIcon, StarIcon } from './icons.tsx';
 
 type Props = { hub: Hub; speaker: Speaker };
 
@@ -19,9 +19,43 @@ function SkipButton({ hub, speaker, action }: Props & { action: 'previous' | 'ne
   );
 }
 
+/** Net radio: the saved stations either side, and a star that saves this one. */
+function RadioControls({ hub, speaker }: Props) {
+  const { stations, station } = speaker;
+  if (!stations.length && !station) return null;
+  const saved = stations.some((s) => s.name === station);
+  const go = (step: 1 | -1) => {
+    const num = stationBeside(stations, station, step);
+    if (num !== undefined) hub.send({ type: 'speaker.set', speakerId: speaker.id, station: num });
+  };
+  // With nothing else to go to, the arrows would only restart this station.
+  const stuck = stations.length === 0 || (stations.length === 1 && saved);
+
+  return (
+    <div className="play-controls">
+      <button className="skip-button" aria-label={t('Previous station')} disabled={stuck} onClick={() => go(-1)}>
+        <PreviousIcon />
+      </button>
+      {/* Removing is on the room screen, so a stray tap here cannot lose a station. */}
+      <button
+        className="play-button"
+        aria-label={saved ? t('Saved as favourite') : t('Save this station')}
+        aria-pressed={saved}
+        onClick={() => !saved && station && hub.send({ type: 'speaker.favourite', speakerId: speaker.id })}
+      >
+        <StarIcon filled={saved} />
+      </button>
+      <button className="skip-button" aria-label={t('Next station')} disabled={stuck} onClick={() => go(1)}>
+        <NextIcon />
+      </button>
+    </div>
+  );
+}
+
 /** Play or pause, beside the song. Without a progress bar to flank, the skip buttons join it. */
 export function PlayButton({ hub, speaker }: Props) {
   const transport = speaker.transport;
+  if (speaker.online && speaker.power && speaker.input === 'net_radio') return <RadioControls hub={hub} speaker={speaker} />;
   if (!speaker.online || !speaker.power || !transport) return null;
   const timed = playedAt(transport, Date.now()) !== undefined;
   return (

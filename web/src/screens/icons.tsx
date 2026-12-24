@@ -16,7 +16,7 @@ export const CogIcon = () => (
 );
 
 export const PencilIcon = () => (
-  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" {...stroke}>
+  <svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="true" {...stroke}>
     <path d="M4 20l1-4L16.5 4.500a2.100 2.100 0 013 3L8 19l-4 1zM14 7l3 3" />
   </svg>
 );
@@ -37,3 +37,9 @@ export const PlayIcon = () => solid('M8 5v14l11-7z');
 export const PauseIcon = () => solid('M7 5h3.5v14H7zM13.5 5H17v14h-3.5z');
 export const PreviousIcon = () => solid('M6 5h2.5v14H6zM19 5v14l-10-7z');
 export const NextIcon = () => solid('M15.5 5H18v14h-2.5zM5 5l10 7-10 7z');
+
+export const StarIcon = ({ filled }: { filled: boolean }) => (
+  <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" {...stroke} fill={filled ? 'currentColor' : 'none'}>
+    <path d="M12 3l2.7 5.6 6.1.8-4.500 4.300 1.100 6.100L12 16.900l-5.400 2.900 1.100-6.100-4.500-4.300 6.100-.800z" />
+  </svg>
+);

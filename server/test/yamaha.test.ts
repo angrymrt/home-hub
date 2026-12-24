@@ -9,8 +9,9 @@ import { ConfigStore } from '../src/core/config.ts';
 
 /** A stand-in MusicCast device on its own loopback address. */
 async function fakeSpeaker(address: string, port: number, id: string, name: string, log: string[]) {
-  const device = { artUrl: '/art/cover.jpg', power: 'standby', mute: false, playback: 'play', volume: 20, input: 'net_radio', group: '', role: 'none', clients: [] as string[] };
+  const device = { artUrl: '/art/cover.jpg', power: 'standby', mute: false, station: 'Jazz FM', playback: 'play', volume: 20, input: 'net_radio', group: '', role: 'none', clients: [] as string[] };
   let eventPort = 0;
+  const presets = [{ input: 'net_radio', text: 'Jazz FM' }, { input: 'unknown', text: '' }, { input: 'net_radio', text: 'News' }];
   const server: Server = createServer(async (req, res) => {
     let text = '';
     for await (const chunk of req) text += chunk;
@@ -36,10 +37,16 @@ async function fakeSpeaker(address: string, port: number, id: string, name: stri
       case '/main/setVolume': device.volume = Number(query.get('volume')); break;
       case '/main/setInput': device.input = query.get('input')!; break;
       case '/netusb/setPlayback': device.playback = query.get('playback') === 'pause' ? 'pause' : 'play'; break;
-      case '/netusb/getPresetInfo':
-        answer = { preset_info: [{ input: 'net_radio', text: 'Jazz FM' }, { input: 'unknown', text: '' }, { input: 'net_radio', text: 'News' }] };
+      case '/netusb/storePreset': log.push(`${name} netusb/storePreset${url.search}`); presets[Number(query.get('num')) - 1] = { input: 'net_radio', text: 'Jazz FM Extra' }; break;
+      case '/netusb/clearPreset': log.push(`${name} netusb/clearPreset${url.search}`); presets[Number(query.get('num')) - 1] = { input: 'unknown', text: '' }; break;
+      case '/netusb/getListInfo':
+        answer = { menu_name: 'NET RADIO', menu_layer: 0, index: Number(query.get('index')), max_line: 2, list_info: [{ text: 'Radio', attribute: 2 }, { text: 'Jazz FM', attribute: 4 }] };
         break;
-      case '/netusb/getPlayInfo': answer = { input: device.input, playback: device.playback, attribute: 31, play_time: 42, total_time: 200, artist: device.input === 'spotify' ? 'Some Band' : 'Jazz FM', track: 'A Song', albumart_url: device.artUrl }; break;
+      case '/netusb/setListControl': log.push(`${name} netusb/setListControl${url.search}`); break;
+      case '/netusb/getPresetInfo':
+        answer = { preset_info: presets };
+        break;
+      case '/netusb/getPlayInfo': answer = { input: device.input, playback: device.playback, attribute: 31, play_time: 42, total_time: 200, artist: device.input === 'spotify' ? 'Some Band' : device.station, track: 'A Song', albumart_url: device.artUrl }; break;
       case '/netusb/recallPreset': device.input = 'net_radio'; log.push(`${name} netusb/recallPreset${url.search}`); break;
       case '/dist/getDistributionInfo':
         answer = { group_id: device.group, role: device.role, server_zone: 'main', client_list: device.clients.map((ip_address) => ({ ip_address })) };
@@ -170,6 +177,30 @@ describe('yamaha', () => {
     await audio.setSpeaker('AAA:main', { power: true });
     await until(() => speaker('AAA').art === art);
     assert.equal((await audio.artwork('AAA:main'))?.type, 'image/jpeg');
+  });
+
+  it('saves the station that is on in an empty place, and removes it', async () => {
+    const { audio, living, speaker, log } = await setup();
+    Object.assign(living.device, { power: 'on', input: 'net_radio', station: 'Jazz FM Extra' });
+    living.event({ main: { status_updated: true } });
+    await until(() => speaker('AAA').station === 'Jazz FM Extra');
+    await audio.setFavourite('AAA:main');
+    assert.equal(log.at(-1), 'Living Room netusb/storePreset?num=2');
+    assert.deepEqual(speaker('AAA').stations.map((s) => s.num), [1, 2, 3]);
+    await audio.setFavourite('AAA:main', 2);
+    assert.equal(log.at(-1), 'Living Room netusb/clearPreset?num=2');
+    await assert.rejects(audio.setFavourite('AAA:main', 2), /Unknown station/);
+    await assert.rejects(audio.setFavourite('BBB:main'), /No station/);
+  });
+
+  it('browses the radio menu and plays a station from it', async () => {
+    const { audio, log } = await setup();
+    const menu = await audio.browseRadio('AAA:main', { open: 0 });
+    assert.equal(log.at(-1), 'Living Room netusb/setListControl?list_id=main&type=select&index=0');
+    assert.deepEqual(menu.items.map((i) => [i.name, i.folder, i.playable]), [['Radio', true, false], ['Jazz FM', false, true]]);
+    await audio.playRadio('AAA:main', 1);
+    assert.equal(log.at(-1), 'Living Room netusb/setListControl?list_id=main&type=play&index=1&zone=main');
+    assert.ok(log.includes('Living Room main/setPower?power=on'));
   });
 
   it('mutes, and unmutes when a volume is chosen', async () => {

@@ -1,9 +1,10 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { HubState, LightGroup, Room, Speaker } from '../../../shared/model.ts';
 import { t } from '../i18n.ts';
 import type { Hub } from '../useHub.ts';
 import { Dimmer } from './Dimmer.tsx';
 import { PlayButton, SongProgress } from './Transport.tsx';
+import { RadioBrowser } from './RadioBrowser.tsx';
 import { Switch } from './Switch.tsx';
 import { VolumeBar } from './VolumeBar.tsx';
 
@@ -12,6 +13,9 @@ export function RoomScreen({ hub, state, room, onBack }: { hub: Hub; state: HubS
   const speakers = room.speakerIds.map((id) => state.speakers[id]).filter((s) => s !== undefined);
   const zones = state.rooms.filter((z) => z.parentId === room.id && !z.hidden);
   const zoneLights = zones.map((z) => state.lights[z.lightGroupId!]).filter((g) => g !== undefined);
+  const [browsing, setBrowsing] = useState<string>(); // speaker id
+  const browsed = browsing ? state.speakers[browsing] : undefined;
+  if (browsed?.online) return <RadioBrowser hub={hub} speaker={browsed} onClose={() => setBrowsing(undefined)} />;
 
   return (
     <main className="room">
@@ -23,7 +27,7 @@ export function RoomScreen({ hub, state, room, onBack }: { hub: Hub; state: HubS
         {/* Music sits beside the room's own lights, so a row of zones cannot push it off screen. */}
         {light && <LightCard hub={hub} light={light} title={t('Lights')} />}
         {speakers.map((speaker) => (
-          <SpeakerCard key={speaker.id} hub={hub} state={state} speaker={speaker} />
+          <SpeakerCard key={speaker.id} hub={hub} state={state} speaker={speaker} browse={() => setBrowsing(speaker.id)} />
         ))}
         {zoneLights.map((group) => (
           <LightCard key={group.id} hub={hub} light={group} title={group.name} />
@@ -66,7 +70,7 @@ function LightCard({ hub, light, title }: { hub: Hub; light: LightGroup; title: 
   );
 }
 
-function SpeakerCard({ hub, state, speaker }: { hub: Hub; state: HubState; speaker: Speaker }) {
+function SpeakerCard({ hub, state, speaker, browse }: { hub: Hub; state: HubState; speaker: Speaker; browse: () => void }) {
   const all = Object.values(state.speakers);
   const others = all.filter((s) => s.id !== speaker.id);
   const members = others.filter((s) => s.linkedTo === speaker.id).map((s) => s.id);
@@ -74,6 +78,17 @@ function SpeakerCard({ hub, state, speaker }: { hub: Hub; state: HubState; speak
   const max = state.settings.maxVolume;
   const set = (patch: { power?: boolean; volume?: number; mute?: boolean; input?: string; station?: number }) =>
     hub.send({ type: 'speaker.set', speakerId: speaker.id, ...patch });
+
+  // The station that is on here, and its place among the favourites.
+  const onAir = speaker.online && speaker.power && !master && speaker.input === 'net_radio' && Boolean(speaker.station);
+  const saved = onAir ? speaker.stations.find((s) => s.name === speaker.station) : undefined;
+  const [removing, setRemoving] = useState(false);
+  useEffect(() => {
+    if (!removing) return;
+    const timer = window.setTimeout(() => setRemoving(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [removing]);
+  useEffect(() => setRemoving(false), [speaker.station]);
 
   return (
     <section className={hub.failed.has(speaker.id) ? 'card speaker failed' : 'card speaker'}>
@@ -90,7 +105,7 @@ function SpeakerCard({ hub, state, speaker }: { hub: Hub; state: HubState; speak
           onToggle={(power) => set({ power })}
         />
       </div>
-      {speaker.power && (speaker.nowPlaying || speaker.art) && (
+      {speaker.power && (speaker.nowPlaying || speaker.art || speaker.station) && (
         <div
           className={speaker.art ? 'now-playing has-art' : 'now-playing'}
           style={speaker.art ? ({ '--art': `url("${speaker.art}")` } as CSSProperties) : undefined}
@@ -116,7 +131,12 @@ function SpeakerCard({ hub, state, speaker }: { hub: Hub; state: HubState; speak
           </button>
         ))}
       </div>
-      {speaker.stations.length > 0 ? (
+      {speaker.inputs.some((i) => i.id === 'net_radio') && (
+        <div className="choices">
+          <button disabled={!speaker.online} onClick={browse}>🔍 {t('Find station')}</button>
+        </div>
+      )}
+      {speaker.stations.length > 0 || onAir ? (
         <div className="choices">
           <span>📻 {t('Radio')}</span>
           {speaker.stations.map((station) => (
@@ -129,11 +149,25 @@ function SpeakerCard({ hub, state, speaker }: { hub: Hub; state: HubState; speak
               {station.name}
             </button>
           ))}
+          {onAir && !saved && (
+            <button onClick={() => hub.send({ type: 'speaker.favourite', speakerId: speaker.id })}>☆ {t('Save this station')}</button>
+          )}
+          {saved && (
+            <button
+              className={removing ? 'danger' : ''}
+              onClick={() => {
+                if (removing) hub.send({ type: 'speaker.favourite', speakerId: speaker.id, remove: saved.num });
+                setRemoving(!removing);
+              }}
+            >
+              {removing ? t('Tap again to remove') : `★ ${t('Remove from favourites')}`}
+            </button>
+          )}
         </div>
       ) : (
         speaker.online &&
         speaker.inputs.some((i) => i.id === 'net_radio') && (
-          <p className="note">{t('Save radio stations as presets in the MusicCast app and they show up here.')}</p>
+          <p className="note">{t('Find a station, then tap the star to save it here.')}</p>
         )
       )}
       {master ? (

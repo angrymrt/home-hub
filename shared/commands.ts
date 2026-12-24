@@ -7,6 +7,10 @@ export type Command =
   | { type: 'scene.activate'; lightGroupId: string; sceneId: string }
   | { type: 'speaker.set'; speakerId: string; power?: boolean; volume?: number; mute?: boolean; input?: string; station?: number }
   | { type: 'speaker.playback'; speakerId: string; action: PlaybackAction }
+  /** Saves the station that is on as a favourite, or with `remove` forgets one. */
+  | { type: 'speaker.favourite'; speakerId: string; remove?: number }
+  /** Plays the station at this place in the menu the speaker is showing. */
+  | { type: 'speaker.pick'; speakerId: string; index: number }
   | { type: 'speaker.group'; masterId: string; memberIds: string[] }
   /** Starts the kitchen timer, or with 0 seconds stops it and its alarm. */
   | { type: 'timer.set'; seconds: number }
@@ -26,6 +30,10 @@ export function commandKey(c: Command): string {
     case 'speaker.playback':
       // A later play or pause replaces a waiting one; a skip must not.
       return `${c.type}:${c.speakerId}:${c.action === 'play' || c.action === 'pause' ? 'state' : c.action}`;
+    case 'speaker.favourite':
+      return `${c.type}:${c.speakerId}:${c.remove ?? 'save'}`;
+    case 'speaker.pick':
+      return `${c.type}:${c.speakerId}`;
     case 'speaker.group':
       return `${c.type}:${c.masterId}`;
     case 'timer.set':
@@ -83,6 +91,11 @@ export function applyCommand(state: HubState, c: Command): HubState {
       // A skip changes the song, which only the speaker knows.
       if (c.action !== 'play' && c.action !== 'pause') return state;
       return speakers((s) => (s.id === c.speakerId && s.transport ? { ...s, transport: { ...s.transport, playing: c.action === 'play' } } : s));
+    case 'speaker.favourite':
+      // Which slot it lands in only the speaker knows.
+      return speakers((s) => (s.id === c.speakerId && c.remove !== undefined ? { ...s, stations: s.stations.filter((p) => p.num !== c.remove) } : s));
+    case 'speaker.pick':
+      return speakers((s) => (s.id === c.speakerId ? { ...s, power: true, input: 'net_radio', station: undefined, nowPlaying: undefined, art: undefined, transport: undefined, linkedTo: undefined } : s));
     case 'speaker.group':
       return speakers((s) => {
         if (c.memberIds.includes(s.id)) return { ...s, power: true, linkedTo: c.masterId };

@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createSocket, type Socket } from 'node:dgram';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { PlaybackAction } from '../../../../shared/commands.ts';
-import type { FoundDevice, IntegrationStatus, Speaker, SpeakerInput, Station } from '../../../../shared/model.ts';
+import type { FoundDevice, IntegrationStatus, RadioMenu, RadioStep, Speaker, SpeakerInput, Station } from '../../../../shared/model.ts';
 import type { ConfigStore } from '../../core/config.ts';
 import { log } from '../../core/log.ts';
 import type { Artwork, AudioAdapter } from '../types.ts';
@@ -481,6 +481,76 @@ export class YamahaAudio implements AudioAdapter {
     }
     // The new song takes a moment. Events report it too, but they can be blocked.
     setTimeout(() => void this.#refresh(device), 800).unref();
+  }
+
+  async setFavourite(speakerId: string, remove?: number): Promise<void> {
+    const { device, zone } = this.#target(speakerId);
+    if (remove !== undefined) {
+      // Only radio stations: the other presets belong to whoever made them in the MusicCast app.
+      if (!device.stations.some((s) => s.num === remove)) throw new Error('Unknown station');
+      await device.client.get(`netusb/clearPreset?num=${remove}`);
+    } else {
+      const name = device.playing?.input === 'net_radio' ? device.playing.artist : '';
+      if (!zone.power || zone.input !== 'net_radio' || !name) throw new Error('No station to save');
+      if (device.stations.some((s) => s.name === name)) return;
+      // Presets are shared with other sources, so look for a slot that is really empty.
+      const presets = await device.client.get('netusb/getPresetInfo');
+      const free = (presets.preset_info ?? []).findIndex((p: { input?: string }) => p.input === 'unknown');
+      if (free < 0) throw new Error('All favourite places are full');
+      await device.client.get(`netusb/storePreset?num=${free + 1}`);
+    }
+    await this.#refresh(device);
+  }
+
+  async browseRadio(speakerId: string, step: RadioStep): Promise<RadioMenu> {
+    const { device, zone } = this.#target(speakerId);
+    if (!zone.inputs.includes('net_radio')) throw new Error('This speaker has no radio');
+    const move = (query: string) => device.client.get(`netusb/setListControl?list_id=main&${query}`);
+    const page = async (offset: number) => {
+      // A menu is fetched from the internet and may take a moment to be there.
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          const list = await device.client.get(`netusb/getListInfo?input=net_radio&index=${offset}&size=8&lang=en`);
+          if (list.list_info?.length || attempt >= 5) return list;
+        } catch (error) {
+          if (!(error instanceof Refused) || attempt >= 5) throw error;
+        }
+        await sleep(400);
+      }
+    };
+    if (step.open !== undefined) await move(`type=select&index=${step.open}`);
+    else if (step.back) await move('type=return');
+    else if (step.top) {
+      for (let depth = (await page(0)).menu_layer; depth > 0; depth -= 1) await move('type=return');
+    }
+    // The specification only accepts offsets in steps of 8.
+    const list = await page(Math.floor((step.offset ?? 0) / 8) * 8);
+    return {
+      title: String(list.menu_name ?? ''),
+      depth: Number(list.menu_layer ?? 0),
+      offset: Number(list.index ?? 0),
+      total: Number(list.max_line ?? 0),
+      // Attribute bits: 2 can be opened, 4 can be played.
+      items: (list.list_info ?? []).map((item: { text?: string; attribute?: number }, i: number) => ({
+        index: Number(list.index ?? 0) + i,
+        name: String(item.text ?? ''),
+        folder: Boolean((item.attribute ?? 0) & 2),
+        playable: Boolean((item.attribute ?? 0) & 4),
+      })),
+    };
+  }
+
+  async playRadio(speakerId: string, index: number): Promise<void> {
+    const { device, zone } = this.#target(speakerId);
+    if (!zone.inputs.includes('net_radio')) throw new Error('This speaker has no radio');
+    // A speaker that plays along with another one leaves it first.
+    if (!zone.power || zone.input === 'mc_link') await this.setSpeaker(speakerId, { power: true, input: 'net_radio' });
+    await device.client.get(`netusb/setListControl?list_id=main&type=play&index=${index}&zone=${zone.id}`);
+    zone.power = true;
+    zone.input = 'net_radio';
+    device.playing = undefined;
+    this.#emit();
+    setTimeout(() => void this.#refresh(device), 1000).unref();
   }
 
   #serverOf(client: Device): Device | undefined {

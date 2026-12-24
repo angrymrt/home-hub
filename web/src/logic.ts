@@ -13,6 +13,8 @@ export function targetsOf(c: Command): string[] {
       return [c.lightGroupId];
     case 'speaker.set':
     case 'speaker.playback':
+    case 'speaker.favourite':
+    case 'speaker.pick':
       return [c.speakerId];
     case 'speaker.group':
       return [c.masterId, ...c.memberIds];
@@ -21,6 +23,14 @@ export function targetsOf(c: Command): string[] {
     case 'all.off':
       return [];
   }
+}
+
+/** The saved station before or after the one that is on, going round. */
+export function stationBeside(stations: { num: number; name: string }[], current: string | undefined, step: 1 | -1): number | undefined {
+  const at = stations.findIndex((s) => s.name === current);
+  // Not on a saved station: forward starts at the first, back at the last.
+  const next = at < 0 ? (step > 0 ? 0 : stations.length - 1) : (at + step + stations.length) % stations.length;
+  return stations[next]?.num;
 }
 
 /** Seconds into the song now, or undefined when the speaker does not say. */
