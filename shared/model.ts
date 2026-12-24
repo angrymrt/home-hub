@@ -201,6 +201,8 @@ export interface HubState {
   calendar?: Calendar;
   /** Set while the kitchen timer runs, and until someone stops its alarm. */
   timer?: Timer;
+  /** A KNMI key is saved for the rain radar; the key itself never leaves the backend. */
+  radarKey?: boolean;
 }
 
 export interface Timer {

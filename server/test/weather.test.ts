@@ -85,3 +85,14 @@ it('says so when KNMI fails, and keeps the map when only the graph fails', async
   for (let i = 0; i < 300 && noGraph.state(town).frames.length < 25; i++) await sleep(10);
   assert.deepEqual([noGraph.state(town).frames.length, noGraph.state(town).rain.length], [25, 0]);
 });
+
+it('sends its own key to KNMI and never to the map tile services', async () => {
+  const seen: [string, string | undefined][] = [];
+  const radar = new RainRadar(async (input, init) => {
+    seen.push([new URL(String(input)).host, (init?.headers as Record<string, string>).authorization]);
+    return new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+  }, 0, () => 'my-key');
+  await radar.tile('satellite', 8, 131, 84);
+  await radar.checkKey('other-key');
+  assert.deepEqual(seen, [['tiles.maps.eox.at', undefined], ['api.dataplatform.knmi.nl', 'other-key']]);
+});

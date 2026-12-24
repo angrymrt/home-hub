@@ -91,6 +91,15 @@ export function setupRoutes(hub: Hub): SetupRoutes {
       void hub.weather.refresh();
       return done();
     },
+    'radar/key': async (body) => {
+      // An empty value removes the key.
+      const key = typeof body.key === 'string' ? body.key.trim() : undefined;
+      if (key === undefined || (key && !/^[\w+/=.-]{20,2000}$/.test(key))) throw new Error('Invalid value');
+      if (key) await hub.radar.checkKey(key);
+      hub.secrets.saveKnmiKey(key || undefined);
+      hub.radar.retry();
+      return done();
+    },
     'calendar/add': async (body) => {
       const colour = hexColour(body.colour);
       if (hub.secrets.calendars.length >= 8) throw new Error('Invalid value');

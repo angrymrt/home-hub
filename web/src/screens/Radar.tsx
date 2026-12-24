@@ -103,7 +103,7 @@ function Timeline(props: { rain: RadarState['rain']; failed?: boolean; index: nu
   const { rain, index } = props;
   if (rain.length < 2) return (
     <div className="radar-timeline empty">
-      {props.failed ? t('The rain forecast is not available right now. Trying again.') : t('Loading rain…')}
+      {props.failed ? t('The rain forecast is not available right now. The panel tries again by itself.') : t('Loading rain…')}
     </div>
   );
   const start = Date.parse(rain[0]!.time);

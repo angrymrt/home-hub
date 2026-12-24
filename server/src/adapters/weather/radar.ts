@@ -5,7 +5,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { radarArea, type RadarState, type TileLayer } from '../../../../shared/radar.ts';
 import { log } from '../../core/log.ts';
 
-const WMS = 'https://anonymous.api.dataplatform.knmi.nl/wms/adaguc-server?DATASET=radar_forecast_2.0&SERVICE=WMS&VERSION=1.3.0';
+const OPEN_HOST = 'https://anonymous.api.dataplatform.knmi.nl/';
+const KEY_HOST = 'https://api.dataplatform.knmi.nl/'; // the same service, for one's own key
+const WMS = `${OPEN_HOST}wms/adaguc-server?DATASET=radar_forecast_2.0&SERVICE=WMS&VERSION=1.3.0`;
 const tileUrl: Record<TileLayer, (z: number, x: number, y: number) => string> = {
   satellite: (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/${z}/${y}/${x}.jpg`,
   labels: (z, x, y) => `https://service.pdok.nl/kadaster/brt-achtergrondkaart/wmts/v2_0/labels/EPSG:3857/${z}/${x}/${y}.png`,
@@ -50,7 +52,10 @@ export class RainRadar {
   #rainFor = ''; // run and town the values belong to
   #point: Point | undefined;
 
-  constructor(fetchImpl: typeof fetch = fetch, gapMs = 1100) {
+  #key: () => string | undefined;
+
+  constructor(fetchImpl: typeof fetch = fetch, gapMs = 1100, key: () => string | undefined = () => undefined) {
+    this.#key = key;
     this.#fetch = fetchImpl;
     this.#gapMs = gapMs;
   }
@@ -70,6 +75,22 @@ export class RainRadar {
       rain: this.#rain,
       failed,
     };
+  }
+
+  /** Throws unless KNMI accepts this key. */
+  async checkKey(key: string): Promise<void> {
+    const response = await this.#fetch(`${WMS.replace(OPEN_HOST, KEY_HOST)}&REQUEST=GetCapabilities`, {
+      headers: { authorization: key },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.status === 401 || response.status === 403) throw new Error('KNMI does not accept this key');
+    if (!response.ok) throw new Error(`The map service answered ${response.status}`);
+  }
+
+  /** Try again straight away, after the key changed. */
+  retry(): void {
+    this.#checked = 0;
+    this.#failed = false;
   }
 
   frame(time: number): Uint8Array | undefined {
@@ -117,10 +138,12 @@ export class RainRadar {
       }
       this.#failed = false;
     } catch (error) {
-      // Keep what there is, and try again soon rather than in five minutes.
+      // Keep what there is, and try again soon rather than in five minutes. A 403 means the hourly
+      // quota that all keyless users share is used up: asking again soon would not help.
       log(`radar: ${(error as Error).message}`);
       this.#failed = true;
-      this.#checked = Date.now() - FRESH_MS + RETRY_MS;
+      const full = (error as Error).message.endsWith(' 403');
+      this.#checked = Date.now() - (full ? 0 : FRESH_MS - RETRY_MS);
     } finally {
       this.#loadingSince = 0;
     }
@@ -164,7 +187,12 @@ export class RainRadar {
   }
 
   async #get(url: string): Promise<Response> {
-    const response = await this.#fetch(url, { signal: AbortSignal.timeout(10_000) });
+    // The key goes to KNMI only, never to the map tile services.
+    const key = url.startsWith(OPEN_HOST) ? this.#key() : undefined;
+    const response = await this.#fetch(key ? url.replace(OPEN_HOST, KEY_HOST) : url, {
+      headers: key ? { authorization: key } : {},
+      signal: AbortSignal.timeout(10_000),
+    });
     if (!response.ok) throw new Error(`The map service answered ${response.status}`);
     return response;
   }

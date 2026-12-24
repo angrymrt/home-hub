@@ -15,6 +15,8 @@ export interface Secrets {
   hue?: HueCredentials;
   /** Private iCal addresses. */
   calendars?: { id: string; name: string; colour: string; url: string }[];
+  /** API key for KNMI's rain radar; without one the shared, keyless service is used. */
+  knmiKey?: string;
 }
 
 export class SecretStore {
@@ -27,6 +29,18 @@ export class SecretStore {
     this.#current = this.#path ? readJson<Secrets>(this.#path, {}) : {};
     if (this.#current.hue) registerSecret(this.#current.hue.appKey);
     for (const calendar of this.calendars) registerSecret(calendar.url);
+    if (this.#current.knmiKey) registerSecret(this.#current.knmiKey);
+  }
+
+  get knmiKey(): string | undefined {
+    return this.#current.knmiKey;
+  }
+
+  /** Without a key the saved one is removed. */
+  saveKnmiKey(knmiKey: string | undefined): void {
+    if (knmiKey) registerSecret(knmiKey);
+    this.#current = { ...this.#current, knmiKey };
+    if (this.#path) writeJson(this.#path, this.#current);
   }
 
   get hue(): HueCredentials | undefined {

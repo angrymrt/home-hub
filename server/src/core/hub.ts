@@ -81,7 +81,7 @@ export class Hub {
   waste: WasteService;
   calendar: CalendarService;
   secrets: SecretStore;
-  radar = new RainRadar();
+  radar = new RainRadar(fetch, 1100, () => this.secrets.knmiKey);
   /** Kept in memory: a kitchen timer does not have to outlive the service. */
   #timer?: Timer;
   timeoutMs: number;
@@ -183,6 +183,7 @@ export class Hub {
       waste: this.waste.snapshot(),
       calendar,
       timer: this.#timer,
+      radarKey: !!this.secrets.knmiKey || undefined,
     };
   }
 

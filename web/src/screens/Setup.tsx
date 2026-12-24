@@ -29,6 +29,7 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
   const [speakerAddress, setSpeakerAddress] = useState('');
   const [places, setPlaces] = useState<{ name: string; region: string; latitude: number; longitude: number }[]>();
   const [settings, setSettings] = useState(state.settings);
+  const [radarKey, setRadarKey] = useState('');
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -413,6 +414,28 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
             </button>
           ))}
           <p className="note">{t('Weather data by Open-Meteo.com (CC BY 4.0). Town search based on GeoNames.')}</p>
+          <h2>{t('Rain radar')}</h2>
+          <p>{state.radarKey ? t('Using your own KNMI key.') : t('Using the free KNMI service that everyone shares.')}</p>
+          <form
+            className="row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void run(async () => {
+                await call('radar/key', { key: radarKey });
+                setRadarKey('');
+                setMessage(t('Saved.'));
+              });
+            }}
+          >
+            <input type="password" value={radarKey} maxLength={2000} autoComplete="off" placeholder={t('KNMI key for WMS')} onChange={(e) => setRadarKey(e.target.value)} />
+            <button disabled={busy || !radarKey.trim()}>{busy ? t('Working…') : t('Save')}</button>
+          </form>
+          {state.radarKey && (
+            <button disabled={busy} onClick={() => run(async () => void (await call('radar/key', { key: '' })))}>
+              {t('Remove key')}
+            </button>
+          )}
+          <p className="note">{t('Free: make an account at developer.dataplatform.knmi.nl and request a key for WMS.')}</p>
       </section>
     ),
     waste: (
