@@ -1,6 +1,7 @@
 // Yamaha MusicCast through the Extended Control API (Basic and Advanced specifications).
 import { createHash, randomBytes } from 'node:crypto';
 import { createSocket, type Socket } from 'node:dgram';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { PlaybackAction } from '../../../../shared/commands.ts';
 import type { FoundDevice, IntegrationStatus, Speaker, SpeakerInput, Station } from '../../../../shared/model.ts';
 import type { ConfigStore } from '../../core/config.ts';
@@ -14,6 +15,8 @@ export interface YamahaOptions {
   eventPort?: number;
   find?: () => Promise<string[]>;
   pollMs?: number;
+  /** When to look, after switching a speaker on, whether Spotify needs a push. */
+  resumeMs?: number[];
 }
 
 interface Zone {
@@ -65,6 +68,8 @@ interface Device {
   stations: Station[];
   /** What the device's streaming player is doing; Spotify Connect shows up here too. */
   playing: Playing | undefined;
+  /** The last cover seen: a speaker that resumes a song does not report its cover again. */
+  cover?: { song: string; artPath: string; image?: Artwork };
 }
 
 const inputNames: Record<string, string> = {
@@ -100,7 +105,7 @@ export class YamahaAudio implements AudioAdapter {
 
   constructor(config: ConfigStore, options: YamahaOptions = {}) {
     this.#config = config;
-    this.#options = { port: 80, eventPort: 41100, find: findSpeakers, pollMs: 30_000, ...options };
+    this.#options = { port: 80, eventPort: 41100, find: findSpeakers, pollMs: 30_000, resumeMs: [1500, 3000, 4000], ...options };
   }
 
   onChange(listener: () => void): void {
@@ -283,6 +288,22 @@ export class YamahaAudio implements AudioAdapter {
       const still = !device.playing.running && before?.time?.position === time.position && before.time.duration === time.duration;
       device.playing.time = still ? before.time : time;
     }
+    this.#keepCover(device);
+  }
+
+  #keepCover(device: Device): void {
+    const playing = device.playing;
+    if (!playing?.track) return;
+    const song = JSON.stringify([playing.input, playing.artist, playing.track]);
+    if (!playing.artPath) {
+      if (device.cover?.song === song && device.cover.image) playing.artPath = device.cover.artPath;
+      return;
+    }
+    if (device.cover?.artPath === playing.artPath && device.cover.song === song) return;
+    const cover: NonNullable<Device['cover']> = { song, artPath: playing.artPath };
+    device.cover = cover;
+    // Fetched now: the speaker may no longer serve it after it has been off.
+    void this.#fetchCover(device, cover.artPath).then((image) => (cover.image = image), () => {});
   }
 
   /** Name, zones and their inputs and volume range. */
@@ -392,6 +413,7 @@ export class YamahaAudio implements AudioAdapter {
         }
       });
     }
+    const wakes = patch.power === true && !zone.power;
     if (patch.power !== undefined) {
       await device.client.get(`${zone.id}/setPower?power=${patch.power ? 'on' : 'standby'}`);
       zone.power = patch.power;
@@ -417,6 +439,28 @@ export class YamahaAudio implements AudioAdapter {
       zone.muted = mute;
     }
     this.#emit();
+    // Not awaited: the speaker needs a few seconds after waking up.
+    if (wakes && zone.input === 'spotify') void this.#resume(device, zone);
+  }
+
+  /** A speaker that was off does not pick Spotify up by itself. */
+  async #resume(device: Device, zone: Zone): Promise<void> {
+    for (const wait of this.#options.resumeMs) {
+      await sleep(wait, undefined, { ref: false });
+      // Switched off or over to something else in the meantime, or the adapter stopped.
+      if (this.#devices.get(device.id) !== device || !zone.power || zone.input !== 'spotify') return;
+      try {
+        const info = await device.client.get('netusb/getPlayInfo');
+        // Only a stopped player: a pause was someone's choice.
+        if (info.input !== 'spotify' || info.playback !== 'stop') {
+          await this.#refresh(device);
+          return;
+        }
+        await device.client.get('netusb/setPlayback?playback=play');
+      } catch (error) {
+        log(`yamaha: could not resume ${device.name}: ${(error as Error).message}`);
+      }
+    }
   }
 
   async setPlayback(speakerId: string, action: PlaybackAction): Promise<void> {
@@ -523,9 +567,15 @@ export class YamahaAudio implements AudioAdapter {
 
   async artwork(speakerId: string): Promise<Artwork | undefined> {
     const device = this.#devices.get(speakerId.split(':')[0]!);
-    if (!device?.playing?.artPath) return undefined;
+    const artPath = device?.playing?.artPath;
+    if (!device || !artPath) return undefined;
+    if (device.cover?.artPath === artPath && device.cover.image) return device.cover.image;
+    return this.#fetchCover(device, artPath);
+  }
+
+  async #fetchCover(device: Device, artPath: string): Promise<Artwork | undefined> {
     const base = `http://${device.address}:${this.#options.port}`;
-    const url = URL.parse(device.playing.artPath, base);
+    const url = URL.parse(artPath, base);
     // Only ever fetch from the speaker itself, whatever it reports.
     if (!url || url.origin !== new URL(base).origin) return undefined;
     const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(3000) });

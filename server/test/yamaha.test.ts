@@ -32,7 +32,7 @@ async function fakeSpeaker(address: string, port: number, id: string, name: stri
         break;
       case '/main/getStatus': answer = { power: device.power, volume: device.volume, mute: device.mute, input: device.input }; break;
       case '/main/setMute': device.mute = query.get('enable') === 'true'; break;
-      case '/main/setPower': device.power = query.get('power')!; break;
+      case '/main/setPower': device.power = query.get('power')!; if (device.power === 'standby') device.playback = 'stop'; break;
       case '/main/setVolume': device.volume = Number(query.get('volume')); break;
       case '/main/setInput': device.input = query.get('input')!; break;
       case '/netusb/setPlayback': device.playback = query.get('playback') === 'pause' ? 'pause' : 'play'; break;
@@ -82,12 +82,12 @@ async function until(condition: () => boolean, ms = 3000): Promise<void> {
   }
 }
 
-async function setup(pollMs = 60_000) {
+async function setup(pollMs = 60_000, resumeMs = [20, 20]) {
   const log: string[] = [];
   const living = await fakeSpeaker('127.0.0.2', 0, 'AAA', 'Living Room', log);
   const kitchen = await fakeSpeaker('127.0.0.3', living.port, 'BBB', 'Kitchen', log);
   const config = new ConfigStore();
-  const audio = new YamahaAudio(config, { port: living.port, eventPort: 0, pollMs, find: async () => ['127.0.0.2', '127.0.0.3'] });
+  const audio = new YamahaAudio(config, { port: living.port, eventPort: 0, pollMs, resumeMs, find: async () => ['127.0.0.2', '127.0.0.3'] });
   after(() => audio.stop());
   await audio.start();
   for (const found of await audio.discover()) await audio.add(found.id);
@@ -146,6 +146,30 @@ describe('yamaha', () => {
     await audio.setPlayback('AAA:main', 'next');
     assert.deepEqual(log, ['Living Room netusb/setPlayback?playback=pause', 'Living Room netusb/setPlayback?playback=next']);
     await assert.rejects(audio.setPlayback('BBB:main', 'play'), /Nothing to control/);
+  });
+
+  it('resumes Spotify after switching a speaker on again', async () => {
+    const { audio, living, log } = await setup();
+    Object.assign(living.device, { input: 'spotify', playback: 'stop' });
+    living.event({ main: { status_updated: true } });
+    await sleep(200);
+    await audio.setSpeaker('AAA:main', { power: true });
+    await until(() => living.device.playback === 'play');
+    assert.equal(log.filter((l) => l.includes('setPlayback?playback=play')).length, 1);
+  });
+
+  it('keeps the cover of a song the speaker resumes without one', async () => {
+    const { audio, living, speaker } = await setup();
+    Object.assign(living.device, { power: 'on', input: 'spotify' });
+    living.event({ main: { status_updated: true } });
+    await until(() => speaker('AAA').art !== undefined);
+    const art = speaker('AAA').art;
+    await sleep(100); // the copy is fetched in the background
+    await audio.setSpeaker('AAA:main', { power: false });
+    living.device.artUrl = '';
+    await audio.setSpeaker('AAA:main', { power: true });
+    await until(() => speaker('AAA').art === art);
+    assert.equal((await audio.artwork('AAA:main'))?.type, 'image/jpeg');
   });
 
   it('mutes, and unmutes when a volume is chosen', async () => {
