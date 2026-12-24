@@ -88,10 +88,18 @@ export function Home({ hub, state, now, idle, open }: HomeProps) {
           </>
         ) : (
           <>
-        <div>
-          <span className="time">{clock(now)}</span>
-          <span className="date">{date(now)}</span>
-        </div>
+        {/* The time opens the calendar, when there is one to open. */}
+        {state.calendar ? (
+          <button className="clock" onClick={() => open({ name: 'calendar' })}>
+            <span className="time">{clock(now)}</span>
+            <span className="date">{date(now)}</span>
+          </button>
+        ) : (
+          <div>
+            <span className="time">{clock(now)}</span>
+            <span className="date">{date(now)}</span>
+          </div>
+        )}
         {state.weather && <WeatherWidget weather={state.weather} onOpen={() => open({ name: 'weather' })} />}
         {state.weather && state.settings.sunInBar && (
           <SunNotice days={state.weather.days} now={now} onOpen={() => open({ name: 'sun' })} />
