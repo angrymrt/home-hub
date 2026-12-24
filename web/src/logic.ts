@@ -158,6 +158,13 @@ export interface AgendaItem {
 /** From midnight until 7:00 the resting panel is black, with the backlight at its lowest. */
 export const isNight = (now: Date) => now.getHours() < 7;
 
+/** How far a pull from the top edge has come: 1 or more refreshes on letting go. */
+export function pullProgress(start: { x: number; y: number }, at: { x: number; y: number }): number {
+  const down = at.y - start.y;
+  // It has to begin at the very top and go mostly downwards, so swipes elsewhere do nothing.
+  return start.y > 80 || down <= Math.abs(at.x - start.x) ? 0 : down / 160;
+}
+
 /** "YYYY-MM-DD" as midnight here, not in UTC. */
 const localDay = (date: string) => new Date(`${date}T00:00:00`);
 

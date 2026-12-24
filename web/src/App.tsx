@@ -3,6 +3,7 @@ import { AgendaScreen } from './screens/Agenda.tsx';
 import { Forecast } from './screens/Forecast.tsx';
 import { Home } from './screens/Home.tsx';
 import { Idle } from './screens/Idle.tsx';
+import { PullToRefresh } from './screens/PullToRefresh.tsx';
 import { RoomScreen } from './screens/RoomScreen.tsx';
 import { WasteScreen } from './screens/Waste.tsx';
 import { SunScreen } from './screens/SunScreen.tsx';
@@ -55,6 +56,7 @@ export function App() {
   const room = screen.name === 'room' ? state.rooms.find((r) => r.id === screen.roomId) : undefined;
   return (
     <>
+      <PullToRefresh />
       {!hub.connected && <div className="banner">{t('Lost the connection to the panel service. Reconnecting…')}</div>}
       {screen.name === 'setup' ? (
         <Setup hub={hub} state={state} onBack={() => setScreen({ name: 'home' })} />
