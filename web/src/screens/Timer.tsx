@@ -46,6 +46,27 @@ export function useAlarmSound(ringing: boolean) {
   }, [ringing]);
 }
 
+/** The running timer in a corner of the clock screen. Touching it does not wake the panel. */
+export function IdleTimer({ hub, endsAt, now }: { hub: Hub; endsAt: number; now: Date }) {
+  const left = endsAt - Math.max(now.getTime(), Date.now());
+  const seconds = Math.ceil(Math.max(0, left) / 1000);
+  return (
+    <div className="idle-timer">
+      <div className="timer-main">
+        <div className="timer-left" role="timer">⏲ {countdown(left)}</div>
+        <button className="timer-go" aria-label={t('Stop timer')} onClick={() => hub.send({ type: 'timer.set', seconds: 0 })}>✕</button>
+      </div>
+      <div className="timer-row">
+        {steps.map((by) => (
+          <button key={by} disabled={seconds + by * 60 <= 0} onClick={() => hub.send({ type: 'timer.set', seconds: seconds + by * 60 })}>
+            {by > 0 ? `+${by}` : `−${-by}`}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Over everything, and one tap anywhere ends it. */
 export function Alarm({ onStop }: { onStop: () => void }) {
   return (

@@ -4,13 +4,13 @@ import { Forecast } from './screens/Forecast.tsx';
 import { Home } from './screens/Home.tsx';
 import { Idle } from './screens/Idle.tsx';
 import { PullToRefresh } from './screens/PullToRefresh.tsx';
-import { Alarm, useAlarmSound } from './screens/Timer.tsx';
+import { Alarm, IdleTimer, useAlarmSound } from './screens/Timer.tsx';
 import { RoomScreen } from './screens/RoomScreen.tsx';
 import { WasteScreen } from './screens/Waste.tsx';
 import { SunScreen } from './screens/SunScreen.tsx';
 import { Setup } from './screens/Setup.tsx';
 import { setLanguage, t } from './i18n.ts';
-import { countdown, isNight, onClock } from './logic.ts';
+import { isNight, onClock } from './logic.ts';
 import { post, useHub } from './useHub.ts';
 
 const IDLE_AFTER_MS = 120_000;
@@ -25,7 +25,11 @@ export function App() {
 
   useEffect(() => {
     const tick = window.setInterval(() => setNow(new Date()), 1000);
-    const touch = () => setLastTouch(Date.now());
+    const touch = (event: Event) => {
+      // The clock screen's timer buttons are used without leaving that screen.
+      if (event.target instanceof Element && event.target.closest('.idle-timer')) return;
+      setLastTouch(Date.now());
+    };
     window.addEventListener('pointerdown', touch);
     window.addEventListener('pointermove', touch);
     window.addEventListener('keydown', touch);
@@ -87,7 +91,8 @@ export function App() {
           {t('That did not work: {error}', { error: t(hub.error) })}
         </div>
       )}
-      {idle && <Idle playing={onClock(state.speakers, state.settings.clockSpeaker)} night={night} now={now} weather={state.weather} waste={state.waste} onWake={() => setLastTouch(Date.now())} left={timer && !ringing ? countdown(timer.endsAt - now.getTime()) : undefined} />}
+      {idle && <Idle playing={onClock(state.speakers, state.settings.clockSpeaker)} night={night} now={now} weather={state.weather} waste={state.waste} onWake={() => setLastTouch(Date.now())} />}
+      {idle && !night && timer && !ringing && <IdleTimer hub={hub} endsAt={timer.endsAt} now={now} />}
       {ringing && <Alarm onStop={() => hub.send({ type: 'timer.set', seconds: 0 })} />}
     </>
   );

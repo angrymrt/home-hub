@@ -460,7 +460,10 @@ main.setup { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20
 @container (max-height: 100px) { .timer-main + .timer-row { display: none; } }
 .small-tile.timer-small { align-items: center; }
 .timer-small b { flex: 1; min-width: 0; padding-left: 10px; font-size: 1.4rem; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
-.idle-timer { margin-top: 28px; font-size: 3rem; color: #fff; font-variant-numeric: tabular-nums; }
+.idle-timer { position: fixed; top: 24px; right: 24px; z-index: 3; width: 400px; display: flex; flex-direction: column; gap: 8px; }
+.idle-timer .timer-left { font-size: 3rem; white-space: nowrap; color: #6d7786; }
+.idle-timer button { background: #10131a; color: #525b68; }
+.idle-timer .timer-go { min-width: 64px; font-size: 1.5rem; }
 .alarm { position: fixed; inset: 0; z-index: 5; border-radius: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; background: #b4530a; color: #fff; font-size: 2rem; animation: alarm-flash 1s steps(2, jump-none) infinite; }
 .alarm b { font-size: 6rem; }
 @keyframes alarm-flash { to { background: #e06c12; } }
