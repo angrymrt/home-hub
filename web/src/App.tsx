@@ -5,13 +5,14 @@ import { Home } from './screens/Home.tsx';
 import { Idle } from './screens/Idle.tsx';
 import { RoomScreen } from './screens/RoomScreen.tsx';
 import { WasteScreen } from './screens/Waste.tsx';
+import { SunScreen } from './screens/SunScreen.tsx';
 import { Setup } from './screens/Setup.tsx';
 import { setLanguage, t } from './i18n.ts';
 import { useHub } from './useHub.ts';
 
 const IDLE_AFTER_MS = 120_000;
 
-export type Screen = { name: 'home' } | { name: 'setup' } | { name: 'weather' } | { name: 'waste'; from?: 'calendar' } | { name: 'calendar' } | { name: 'room'; roomId: string };
+export type Screen = { name: 'home' } | { name: 'setup' } | { name: 'weather' } | { name: 'waste'; from?: 'calendar' } | { name: 'calendar' } | { name: 'sun' } | { name: 'room'; roomId: string };
 
 export function App() {
   const hub = useHub();
@@ -54,6 +55,8 @@ export function App() {
         <Forecast weather={state.weather} onBack={() => setScreen({ name: 'home' })} />
       ) : screen.name === 'waste' && state.waste ? (
         <WasteScreen waste={state.waste} now={now} onBack={() => setScreen(screen.from === 'calendar' ? { name: 'calendar' } : { name: 'home' })} />
+      ) : screen.name === 'sun' && state.weather ? (
+        <SunScreen weather={state.weather} now={now} onBack={() => setScreen({ name: 'home' })} />
       ) : screen.name === 'calendar' ? (
         <AgendaScreen
           state={state}

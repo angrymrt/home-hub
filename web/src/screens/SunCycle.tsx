@@ -8,7 +8,9 @@ const stars = [[14, 12], [38, 30], [61, 8], [96, 24], [121, 10], [152, 34], [184
  * A tile with a small sky: the sun, or at night the moon, travels from one horizon to the other.
  * The next sunrise or sunset is the big time; the one just passed is beside it.
  */
-export function SunTile({ days, now, small }: { days: ForecastDay[]; now: Date; small?: boolean }) {
+type TileProps = { days: ForecastDay[]; now: Date; small?: boolean; onOpen: () => void };
+
+export function SunTile({ days, now, small, onOpen }: TileProps) {
   const sun = sunState(days, now);
   if (!sun) return null;
   const next = sun.isDay ? t('Sunset') : sun.tomorrow ? t('Up tomorrow') : t('Sunrise');
@@ -17,7 +19,7 @@ export function SunTile({ days, now, small }: { days: ForecastDay[]; now: Date; 
 
   if (small) {
     return (
-      <article className={`small-tile sun-small ${sky}`}>
+      <article className={`small-tile sun-small ${sky}`} role="button" tabIndex={0} onClick={onOpen}>
         <span aria-hidden="true">{sun.isDay ? '\u2600\ufe0f' : '\u{1F319}'}</span>
         <span>{next}</span>
         <b>{sun.to}</b>
@@ -31,7 +33,7 @@ export function SunTile({ days, now, small }: { days: ForecastDay[]; now: Date; 
   const y = (1 - p) ** 2 * 88 + 2 * (1 - p) * p * -42 + p ** 2 * 88;
 
   return (
-    <article className={`tile sun-tile ${sky}`}>
+    <article className={`tile sun-tile ${sky}`} role="button" tabIndex={0} onClick={onOpen}>
       <svg viewBox="0 0 200 100" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
         {!sun.isDay && stars.map(([cx, cy]) => <circle key={cx} className="star" cx={cx} cy={cy} r="1" />)}
         <path className="path" d="M20 88 Q100 -42 180 88" />
@@ -56,5 +58,26 @@ export function SunTile({ days, now, small }: { days: ForecastDay[]; now: Date; 
         </span>
       </div>
     </article>
+  );
+}
+
+/** In the top bar: the next sunrise or sunset, and the one after it. */
+export function SunNotice({ days, now, onOpen }: { days: ForecastDay[]; now: Date; onOpen: () => void }) {
+  const sun = sunState(days, now);
+  if (!sun) return null;
+  const index = days.findIndex((d) => d.date === now.toLocaleDateString('sv-SE'));
+  const tomorrow = days[index + 1] ?? days[index]!;
+  // By day: tonight's sunset, then tomorrow's sunrise. By night: the sunrise, then that day's sunset.
+  const then = sun.isDay ? tomorrow.sunrise : (sun.tomorrow ? tomorrow : days[index]!).sunset;
+  const [first, second] = sun.isDay ? ['\u{1F319}', '\u2600\ufe0f'] : ['\u2600\ufe0f', '\u{1F319}'];
+  return (
+    <button className="sun-notice" onClick={onOpen} aria-label={t('Sun and moon')}>
+      <b>
+        <span aria-hidden="true">{first}</span> {sun.to}
+      </b>
+      <span>
+        <span aria-hidden="true">{second}</span> {then}
+      </span>
+    </button>
   );
 }

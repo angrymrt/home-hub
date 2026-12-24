@@ -61,7 +61,7 @@ function Details({ item, state, now, onClose }: { item: AgendaItem; state: HubSt
   const day = item.start.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
   return createPortal(
     <div className="overlay" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="details" role="dialog" aria-label={item.title} style={{ borderColor: item.colour }}>
+      <div className="details" role="dialog" aria-label={item.title}>
         <h2>{item.title}</h2>
         <p>
           <b>{dayName(item.start, now)}</b> {'\u00b7'} {day}
@@ -84,6 +84,7 @@ function Details({ item, state, now, onClose }: { item: AgendaItem; state: HubSt
         )}
         <p>
           <small>{t('Calendar')}</small>
+          <span className="dot" style={{ background: item.colour }} />
           {source?.name}
         </p>
         <button onClick={onClose}>{t('Close')}</button>

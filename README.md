@@ -18,7 +18,7 @@ npm run dev
 
 Open <http://127.0.0.1:5173> in Edge. Press F11 for full screen. This uses demo devices.
 
-- Hold the **cog** for one second to open setup. The **power symbol** turns everything off.
+- Hold the **cog** for one second to open setup, with a subject for each part on the left. The **power symbol** turns everything off.
 - The weather is demo data until you search for your town in setup. Tap it on the home screen for the next 6 hours (with wind), 5 days, and a rain radar: [KNMI](https://dataplatform.knmi.nl/dataset/radar-forecast-2-0)'s forecast for the next two hours over satellite imagery ([EOxCloudless](https://cloudless.eox.at) by [EOX](https://eox.at), contains modified Copernicus Sentinel data 2016 & 2017) with [Kadaster](https://www.pdok.nl) place names, all CC BY 4.0. Drag along the graph to move through time.
 - Setup has demo controls to take the Kitchen offline and to make the next command fail.
 
@@ -66,7 +66,7 @@ Hold the **pencil** for a second. Drag a tile to move it (the others make way), 
 
 ## Sun and top bar
 
-A **Sun** tile shows the sun (or the moon at night) on its way between sunrise and sunset in the town chosen for the weather. Move, resize or remove it like any tile. Under **Waste collection** you choose whether collection days show in the top bar, in the calendar, or both.
+A **Sun** tile shows the sun (or the moon at night) on its way between sunrise and sunset in the town chosen for the weather. Move, resize or remove it like any tile. In setup, under **Top bar**, you can also (or instead) show the next sunrise and sunset in the top bar. Tap it for the day's arc, daylight compared with yesterday, twilight, golden hour, UV index, the moon's phase and the coming days. Under **Waste collection** you choose whether collection days show in the top bar, in the calendar, or both.
 
 ## Calendar
 

@@ -8,7 +8,7 @@ import { Dimmer } from './Dimmer.tsx';
 import { CalendarTile } from './Agenda.tsx';
 import { CogIcon, PencilIcon, PowerIcon } from './icons.tsx';
 import { AddTiles, arranged, layoutOf, TileGrid, type Layout } from './EditTiles.tsx';
-import { SunTile } from './SunCycle.tsx';
+import { SunNotice, SunTile } from './SunCycle.tsx';
 import { VolumeBar } from './VolumeBar.tsx';
 import { WasteWidget } from './Waste.tsx';
 import { clock, date } from './format.ts';
@@ -64,7 +64,7 @@ export function Home({ hub, state, now, idle, open }: HomeProps) {
   const tileFor = (room: Room, zones: Room[]) => {
     const small = room.size.h === 1;
     const openRoom = () => open({ name: 'room', roomId: room.id });
-    if (room.sun) return <SunTile days={state.weather?.days ?? []} now={now} small={small} />;
+    if (room.sun) return <SunTile days={state.weather?.days ?? []} now={now} small={small} onOpen={() => open({ name: 'sun' })} />;
     if (room.calendar) {
       return (
         <CalendarTile state={state} now={now} small={small} open={() => open({ name: 'calendar' })} openWaste={() => open({ name: 'waste' })} />
@@ -93,6 +93,9 @@ export function Home({ hub, state, now, idle, open }: HomeProps) {
           <span className="date">{date(now)}</span>
         </div>
         {state.weather && <WeatherWidget weather={state.weather} onOpen={() => open({ name: 'weather' })} />}
+        {state.weather && state.settings.sunInBar && (
+          <SunNotice days={state.weather.days} now={now} onOpen={() => open({ name: 'sun' })} />
+        )}
         {/* Without a calendar tile the bar is the only place left, whatever was chosen. */}
         {state.waste && (state.settings.wasteIn !== 'calendar' || !state.calendar) && (
           <WasteWidget waste={state.waste} now={now} onOpen={() => open({ name: 'waste' })} />

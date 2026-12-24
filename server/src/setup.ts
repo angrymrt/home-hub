@@ -122,6 +122,11 @@ export function setupRoutes(hub: Hub): SetupRoutes {
       hub.config.update({ settings: { ...hub.config.current.settings, calendarEvents } });
       return done();
     },
+    'sun/bar': async (body) => {
+      if (typeof body.shown !== 'boolean') throw new Error('Invalid value');
+      hub.config.update({ settings: { ...hub.config.current.settings, sunInBar: body.shown } });
+      return done();
+    },
     'waste/show': async (body) => {
       const wasteIn = body.wasteIn;
       if (wasteIn !== 'bar' && wasteIn !== 'calendar' && wasteIn !== 'both') throw new Error('Invalid value');

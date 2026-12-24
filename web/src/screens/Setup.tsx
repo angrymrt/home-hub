@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import type { FoundDevice, HubState, WasteMatch } from '../../../shared/model.ts';
 import { t } from '../i18n.ts';
 import { PencilIcon, TrashIcon } from './icons.tsx';
@@ -6,9 +6,13 @@ import { post, type Hub } from '../useHub.ts';
 
 const colours = ['#4f8cff', '#ff7aa2', '#3ecf8e', '#f5b13d', '#a57cf0', '#ff6b4a'];
 
+const sections = ['general', 'bar', 'hue', 'musiccast', 'rooms', 'calendar', 'weather', 'waste'] as const;
+type Section = (typeof sections)[number];
+
 export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBack: () => void }) {
   const [bridges, setBridges] = useState<FoundDevice[]>();
   const [speakers, setSpeakers] = useState<FoundDevice[]>();
+  const [section, setSection] = useState<Section>('general');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [roomName, setRoomName] = useState('');
@@ -53,16 +57,91 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
     });
   };
   const hueRooms = new Set(Object.keys(state.lights));
-  return (
-    <main className="room setup">
-      <header>
-        <button onClick={onBack}>‹ {t('Back')}</button>
-        <h1>{t('Setup')}</h1>
-      </header>
-      <p role="status">{busy ? t('Working…') : t(message)}</p>
-      <div className="columns">
+  const names: Record<Section, string> = {
+    general: t('General'),
+    bar: t('Top bar'),
+    hue: 'Philips Hue',
+    musiccast: 'MusicCast',
+    rooms: t('Rooms'),
+    calendar: t('Calendar'),
+    weather: t('Weather'),
+    waste: t('Waste collection'),
+  };
+  // Demo mode is marked at the parts that show made-up data.
+  const isDemo: Partial<Record<Section, boolean>> = {
+    hue: state.integrations.lights.mock,
+    musiccast: state.integrations.audio.mock,
+    calendar: state.calendar?.mock,
+  };
+
+  const pages: Record<Section, ReactNode> = {
+    general: (
+      <>
         <section className="card">
-          <h2>Hue Bridge {state.integrations.lights.mock && <em>{t('Demo')}</em>}</h2>
+          <h2>{t('Language')}</h2>
+          <div className="choices">
+            {(['en', 'nl'] as const).map((language) => (
+              <button
+                key={language}
+                className={state.settings.language === language ? 'on' : ''}
+                aria-pressed={state.settings.language === language}
+                onClick={() => run(async () => void (await call('language', { language })))}
+              >
+                {language === 'en' ? 'English' : 'Nederlands'}
+              </button>
+            ))}
+          </div>
+        </section>
+        <section className="card">
+          <h2>{t('Dashboard')}</h2>
+          <p className="note">{t('Arrange the tiles on the dashboard itself: hold the pencil.')}</p>
+          {state.integrations.lights.mock && (
+            <>
+              <h2>{t('Demo controls')}</h2>
+              <button onClick={() => run(async () => { await call('mock/toggle-offline'); setMessage(t('Kitchen switched between online and offline.')); })}>
+                {t('Kitchen offline / online')}
+              </button>
+              <button onClick={() => run(async () => { await call('mock/fail-next'); setMessage(t('The next command will fail.')); })}>
+                {t('Make next command fail')}
+              </button>
+            </>
+          )}
+        </section>
+      </>
+    ),
+    bar: (
+      <>
+        <section className="card">
+          <h2>{t('Sunrise and sunset')}</h2>
+          <button
+            className={state.settings.sunInBar ? 'on' : ''}
+            aria-pressed={state.settings.sunInBar}
+            onClick={() => run(async () => void (await call('sun/bar', { shown: !state.settings.sunInBar })))}
+          >
+            {state.settings.sunInBar ? t('Shown') : t('Hidden')}
+          </button>
+        </section>
+        <section className="card">
+          <h2>{t('Waste collection')}</h2>
+          <p>{t('Show collection days in')}</p>
+          <div className="choices">
+            {([['bar', t('Top bar')], ['calendar', t('Calendar')], ['both', t('Both')]] as const).map(([wasteIn, label]) => (
+              <button
+                key={wasteIn}
+                className={state.settings.wasteIn === wasteIn ? 'on' : ''}
+                aria-pressed={state.settings.wasteIn === wasteIn}
+                onClick={() => run(async () => void (await call('waste/show', { wasteIn })))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
+      </>
+    ),
+    hue: (
+      <section className="card">
+        <h2>Hue Bridge</h2>
           <p>{state.integrations.lights.online ? t('Connected.') : state.integrations.lights.detail ? t(state.integrations.lights.detail) : t('Connecting…')}</p>
           <button disabled={busy} onClick={() => run(async () => setBridges(await call('lights/discover')))}>
             {t('Search for bridge')}
@@ -94,7 +173,12 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
               </button>
             </div>
           ))}
-          <h2>{t('Yamaha speakers')} {state.integrations.audio.mock && <em>{t('Demo')}</em>}</h2>
+      </section>
+    ),
+    musiccast: (
+      <>
+        <section className="card">
+          <h2>{t('Yamaha speakers')}</h2>
           {!state.integrations.audio.online && <p>{t(state.integrations.audio.detail ?? '')}</p>}
           <button disabled={busy} onClick={() => run(async () => setSpeakers(await call('audio/discover')))}>
             {t('Search for speakers')}
@@ -135,10 +219,9 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
                 </div>
               ))}
         </section>
-
-        <section className="card rooms">
-          <h2>{t('Rooms')}</h2>
-          <p className="note">{t('Arrange the tiles on the dashboard itself: hold the pencil.')}</p>
+        {Object.keys(state.speakers).length > 0 && (
+          <section className="card">
+            <h2>{t('Rooms')}</h2>
           {Object.values(state.speakers).map((speaker) => (
             <label className="row" key={speaker.id}>
               {t('{name} speaker is in', { name: speaker.name })}
@@ -155,6 +238,23 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
               </select>
             </label>
           ))}
+          </section>
+        )}
+        <section className="card">
+          <h2>{t('Limits')}</h2>
+          <label className="row">
+            {t('Loudest volume')}
+            <input type="number" min={10} max={100} value={settings.maxVolume} onChange={(e) => setSettings({ ...settings, maxVolume: Number(e.target.value) })} />
+          </label>
+          <button disabled={busy} onClick={() => run(async () => { await call('settings', settings); setMessage(t('Saved.')); })}>
+            {t('Save')}
+          </button>
+        </section>
+      </>
+    ),
+    rooms: (
+      <section className="card">
+        <h2>{t('Rooms without lights')}</h2>
           {state.rooms.filter((r) => r.id.startsWith('extra-') && !hueRooms.has(r.id)).map((room) => (
             <div className="row" key={room.id}>
               <span>{room.name}</span>
@@ -165,45 +265,11 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
             <input value={roomName} maxLength={40} placeholder={t('New room without lights')} onChange={(e) => setRoomName(e.target.value)} />
             <button disabled={!roomName.trim()}>{t('Add')}</button>
           </form>
-        </section>
-
-        <section className="card">
-          <h2>{t('Language')}</h2>
-          <div className="choices">
-            {(['en', 'nl'] as const).map((language) => (
-              <button
-                key={language}
-                className={state.settings.language === language ? 'on' : ''}
-                aria-pressed={state.settings.language === language}
-                onClick={() => run(async () => void (await call('language', { language })))}
-              >
-                {language === 'en' ? 'English' : 'Nederlands'}
-              </button>
-            ))}
-          </div>
-          <h2>{t('Limits')}</h2>
-          <label className="row">
-            {t('Loudest volume')}
-            <input type="number" min={10} max={100} value={settings.maxVolume} onChange={(e) => setSettings({ ...settings, maxVolume: Number(e.target.value) })} />
-          </label>
-          <button disabled={busy} onClick={() => run(async () => { await call('settings', settings); setMessage(t('Saved.')); })}>
-            {t('Save')}
-          </button>
-          {state.integrations.lights.mock && (
-            <>
-              <h2>{t('Demo controls')}</h2>
-              <button onClick={() => run(async () => { await call('mock/toggle-offline'); setMessage(t('Kitchen switched between online and offline.')); })}>
-                {t('Kitchen offline / online')}
-              </button>
-              <button onClick={() => run(async () => { await call('mock/fail-next'); setMessage(t('The next command will fail.')); })}>
-                {t('Make next command fail')}
-              </button>
-            </>
-          )}
-        </section>
-
-        <section className="card">
-          <h2>{t('Calendar')} {state.calendar?.mock && <em>{t('Demo')}</em>}</h2>
+      </section>
+    ),
+    calendar: (
+      <section className="card">
+        <h2>{t('Calendar')}</h2>
           {!state.calendar?.mock &&
             state.calendar?.sources.map((source) => (
               <div className="row" key={source.id}>
@@ -315,10 +381,11 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
               }}
             />
           </label>
-        </section>
-
-        <section className="card">
-          <h2>{t('Weather')}</h2>
+      </section>
+    ),
+    weather: (
+      <section className="card">
+        <h2>{t('Weather')}</h2>
           <p>{state.weather && !state.weather.mock ? t('Showing {name}.', { name: state.weather.place }) : t('Showing demo weather.')}</p>
           <form
             className="row"
@@ -346,10 +413,11 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
             </button>
           ))}
           <p className="note">{t('Weather data by Open-Meteo.com (CC BY 4.0). Town search based on GeoNames.')}</p>
-        </section>
-
-        <section className="card">
-          <h2>{t('Waste collection')}</h2>
+      </section>
+    ),
+    waste: (
+      <section className="card">
+        <h2>{t('Waste collection')}</h2>
           <p>{state.waste && !state.waste.mock ? t('Showing {name}.', { name: state.waste.address }) : t('Almere: enter your address.')}</p>
           <form
             className="row"
@@ -382,22 +450,36 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
           {state.waste && !state.waste.mock && (
             <button onClick={() => run(async () => void (await call('waste/remove')))}>{t('Remove address')}</button>
           )}
-          <p>{t('Show collection days in')}</p>
-          <div className="choices">
-            {([['bar', t('Top bar')], ['calendar', t('Calendar')], ['both', t('Both')]] as const).map(([wasteIn, label]) => (
-              <button
-                key={wasteIn}
-                className={state.settings.wasteIn === wasteIn ? 'on' : ''}
-                aria-pressed={state.settings.wasteIn === wasteIn}
-                onClick={() => run(async () => void (await call('waste/show', { wasteIn })))}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </section>
+      </section>
+    ),
+  };
+
+  return (
+    <main className="setup">
+      <nav>
+        <button onClick={onBack}>‹ {t('Back')}</button>
+        <h1>{t('Setup')}</h1>
+        {sections.map((id) => (
+          <button
+            key={id}
+            className={id === section ? 'on' : ''}
+            aria-current={id === section ? 'page' : undefined}
+            onClick={() => {
+              setSection(id);
+              setMessage('');
+            }}
+          >
+            {names[id]}
+          </button>
+        ))}
+      </nav>
+      {/* The key starts each subject at the top. */}
+      <div className="setup-page" key={section}>
+        {isDemo[section] && <em>{t('Demo')}</em>}
+        {(busy || message) && <p role="status">{busy ? t('Working…') : t(message)}</p>}
+        {!hub.connected && <p>{t('Offline')}</p>}
+        {pages[section]}
       </div>
-      {!hub.connected && <p>{t('Offline')}</p>}
     </main>
   );
 }

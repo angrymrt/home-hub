@@ -78,6 +78,7 @@ export interface ForecastDay {
   date: string; // "YYYY-MM-DD"
   sunrise?: string; // "HH:MM", local to the place
   sunset?: string;
+  uv?: number; // highest UV index that day
   code: number;
   high: number;
   low: number;
@@ -126,6 +127,7 @@ export interface Settings {
   language: 'en' | 'nl';
   calendarEvents: number; // how many the dashboard tile lists
   wasteIn: 'bar' | 'calendar' | 'both'; // where collection days appear
+  sunInBar: boolean; // sunrise and sunset in the top bar, besides any tile
 }
 
 export interface WasteAddress {

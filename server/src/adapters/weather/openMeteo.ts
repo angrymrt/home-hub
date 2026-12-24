@@ -13,6 +13,7 @@ const demoDays = [2, 61, 3, 0, 80].map((code, i) => ({
   rain: [10, 80, 30, 0, 60, 45, 5][i],
   sunrise: '08:46',
   sunset: '16:30',
+  uv: 1,
 }));
 
 const demoHours = Array.from({ length: 6 }, (_, i) => ({
@@ -82,7 +83,7 @@ export class WeatherService {
       longitude: String(place.longitude),
       current: 'temperature_2m,weather_code,is_day',
       hourly: 'temperature_2m,weather_code,precipitation_probability,is_day,wind_speed_10m,wind_direction_10m',
-      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max',
       timezone: 'auto',
       forecast_days: '5',
       forecast_hours: '6', // counted from the current hour
@@ -111,6 +112,7 @@ export class WeatherService {
       rain: optional(daily.precipitation_probability_max?.[i]),
       sunrise: clockOf(daily.sunrise?.[i]),
       sunset: clockOf(daily.sunset?.[i]),
+      uv: optional(daily.uv_index_max?.[i]),
     }));
     if (!days.length) throw new Error('Unexpected weather response');
     return {
