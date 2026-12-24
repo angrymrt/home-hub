@@ -3,7 +3,7 @@ import { it } from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import type { Command, CommandResult } from '../../shared/commands.ts';
 import type { HubState } from '../../shared/model.ts';
-import { CommandQueue, agendaOf, beaufort, dayLabel, dashboardOf, levelAt, moveTo, sizeFor, project, tilesFor, viewOf, volumeAt, sunState, isNight, pullProgress, countdown } from '../src/logic.ts';
+import { CommandQueue, agendaOf, beaufort, dayLabel, dashboardOf, levelAt, moveTo, sizeFor, project, tilesFor, viewOf, volumeAt, sunState, isNight, pullProgress, countdown, onClock } from '../src/logic.ts';
 
 const state: HubState = {
   rev: 1,
@@ -137,4 +137,15 @@ it('refreshes only on a downward pull from the top edge', () => {
 
 it('counts down, rounding up', () => {
   assert.deepEqual([countdown(245_000), countdown(400), countdown(-5), countdown(3_720_000)], ['4:05', '0:01', '0:00', '1:02:00']);
+});
+
+it('tells the clock screen about radio and Spotify, also through a linked speaker', () => {
+  const speaker = { id: 'a', online: true, power: true, input: 'net_radio', station: 'Jazz FM', nowPlaying: { title: 'A Song', artist: 'Jazz FM' } };
+  const spotify = { ...speaker, id: 'b', input: 'spotify', station: undefined, nowPlaying: { title: 'Tune', artist: 'Band' } };
+  const speakers = { a: speaker, b: spotify, c: { ...speaker, id: 'c', linkedTo: 'b' }, d: { ...speaker, power: false }, e: { ...speaker, input: 'tv' } } as unknown as HubState['speakers'];
+  const shown = ['a', 'b', 'c', 'd', 'e', undefined].map((id) => {
+    const found = onClock(speakers, id);
+    return found && [found.title, found.detail];
+  });
+  assert.deepEqual(shown, [['A Song', 'Jazz FM'], ['Tune', 'Band'], ['Tune', 'Band'], undefined, undefined, undefined]);
 });

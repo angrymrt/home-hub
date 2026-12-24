@@ -1,6 +1,6 @@
 // UI logic without React or the DOM, so it can be tested with node:test.
 import { applyCommand, commandKey, type Command, type CommandResult } from '../../shared/commands.ts';
-import type { Calendar, HubState, Room } from '../../shared/model.ts';
+import type { Calendar, HubState, Room, Speaker } from '../../shared/model.ts';
 
 /** What the screen shows: the backend's state plus everything still waiting for confirmation. */
 export const viewOf = (state: HubState, pending: Command[]): HubState => pending.reduce(applyCommand, state);
@@ -183,6 +183,21 @@ export function countdown(ms: number): string {
   const [h, m, s] = [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60];
   const two = (n: number) => String(n).padStart(2, '0');
   return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
+}
+
+/** What the clock screen says about a speaker: the radio station or Spotify song it is playing. */
+export function onClock(speakers: Record<string, Speaker>, id: string | undefined): { title: string; detail?: string; art?: string } | undefined {
+  const chosen = id ? speakers[id] : undefined;
+  if (!chosen?.online || !chosen.power) return undefined;
+  // Playing along: the speaker that leads knows what is on.
+  const source = (chosen.linkedTo && speakers[chosen.linkedTo]) || chosen;
+  const { input, station, nowPlaying, art } = source;
+  if (input === 'net_radio') {
+    const title = nowPlaying?.title ?? station;
+    return title ? { title, detail: title === station ? undefined : station, art } : undefined;
+  }
+  if (input === 'spotify' && nowPlaying) return { title: nowPlaying.title, detail: nowPlaying.artist || undefined, art };
+  return undefined;
 }
 
 /** "YYYY-MM-DD" as midnight here, not in UTC. */

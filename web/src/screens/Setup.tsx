@@ -179,6 +179,20 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
     musiccast: (
       <>
         <section className="card">
+          <h2>{t('On the clock screen')}</h2>
+          <p>{t('Show the radio or Spotify song of')}</p>
+          <div className="choices">
+            {[{ id: '', name: t('No speaker') }, ...Object.values(state.speakers)].map(({ id, name }) => {
+              const chosen = (state.settings.clockSpeaker ?? '') === id;
+              return (
+                <button key={id} className={chosen ? 'on' : ''} aria-pressed={chosen} onClick={() => run(async () => void (await call('clock/speaker', { speakerId: id })))}>
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+        <section className="card">
           <h2>{t('Yamaha speakers')}</h2>
           {!state.integrations.audio.online && <p>{t(state.integrations.audio.detail ?? '')}</p>}
           <button disabled={busy} onClick={() => run(async () => setSpeakers(await call('audio/discover')))}>

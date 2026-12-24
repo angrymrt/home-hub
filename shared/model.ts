@@ -159,6 +159,7 @@ export interface Settings {
   calendarEvents: number; // how many the dashboard tile lists
   wasteIn: 'bar' | 'calendar' | 'both'; // where collection days appear
   sunInBar: boolean; // sunrise and sunset in the top bar, besides any tile
+  clockSpeaker?: string; // the speaker whose song shows on the clock screen
 }
 
 export interface WasteAddress {

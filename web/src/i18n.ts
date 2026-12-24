@@ -5,6 +5,10 @@ export type Language = 'en' | 'nl';
 const nl: Record<string, string> = {
   // General
   'Starting…': 'Starten…',
+  'Clock screen': 'Klokscherm',
+  'On the clock screen': 'Op het klokscherm',
+  'Show the radio or Spotify song of': 'Toon de radio of het Spotify-nummer van',
+  'No speaker': 'Geen speaker',
   'Timer': 'Timer',
   '{minutes} min': '{minutes} min',
   '+1 min': '+1 min',

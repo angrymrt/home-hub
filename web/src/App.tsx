@@ -10,7 +10,7 @@ import { WasteScreen } from './screens/Waste.tsx';
 import { SunScreen } from './screens/SunScreen.tsx';
 import { Setup } from './screens/Setup.tsx';
 import { setLanguage, t } from './i18n.ts';
-import { countdown, isNight } from './logic.ts';
+import { countdown, isNight, onClock } from './logic.ts';
 import { post, useHub } from './useHub.ts';
 
 const IDLE_AFTER_MS = 120_000;
@@ -80,14 +80,14 @@ export function App() {
       ) : room ? (
         <RoomScreen hub={hub} state={state} room={room} onBack={() => setScreen({ name: 'home' })} />
       ) : (
-        <Home hub={hub} state={state} now={now} idle={idle} open={setScreen} />
+        <Home hub={hub} state={state} now={now} idle={idle} open={setScreen} sleep={() => setLastTouch(0)} />
       )}
       {hub.error && (
         <div className="toast" role="alert">
           {t('That did not work: {error}', { error: t(hub.error) })}
         </div>
       )}
-      {idle && <Idle night={night} now={now} weather={state.weather} waste={state.waste} onWake={() => setLastTouch(Date.now())} left={timer && !ringing ? countdown(timer.endsAt - now.getTime()) : undefined} />}
+      {idle && <Idle playing={onClock(state.speakers, state.settings.clockSpeaker)} night={night} now={now} weather={state.weather} waste={state.waste} onWake={() => setLastTouch(Date.now())} left={timer && !ringing ? countdown(timer.endsAt - now.getTime()) : undefined} />}
       {ringing && <Alarm onStop={() => hub.send({ type: 'timer.set', seconds: 0 })} />}
     </>
   );

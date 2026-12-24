@@ -160,6 +160,13 @@ export function setupRoutes(hub: Hub): SetupRoutes {
       void hub.waste.refresh();
       return done();
     },
+    'clock/speaker': async (body) => {
+      // An empty value shows nothing.
+      const speakerId = body.speakerId === '' ? undefined : text(body.speakerId, 100);
+      if (speakerId && !hub.state().speakers[speakerId]) throw new Error('Invalid value');
+      hub.config.update({ settings: { ...hub.config.current.settings, clockSpeaker: speakerId } });
+      return done();
+    },
     language: async (body) => {
       if (body.language !== 'en' && body.language !== 'nl') throw new Error('Invalid value');
       hub.config.update({ settings: { ...hub.config.current.settings, language: body.language } });

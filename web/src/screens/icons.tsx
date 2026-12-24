@@ -43,3 +43,9 @@ export const StarIcon = ({ filled }: { filled: boolean }) => (
     <path d="M12 3l2.7 5.6 6.1.8-4.500 4.300 1.100 6.100L12 16.900l-5.400 2.900 1.100-6.100-4.500-4.300 6.100-.800z" />
   </svg>
 );
+
+export const MoonIcon = () => (
+  <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" {...stroke}>
+    <path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.500 10.500z" />
+  </svg>
+);

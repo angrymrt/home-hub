@@ -6,7 +6,7 @@ import { dashboardOf } from '../logic.ts';
 import { post, type Hub } from '../useHub.ts';
 import { Dimmer } from './Dimmer.tsx';
 import { CalendarTile } from './Agenda.tsx';
-import { CogIcon, PencilIcon, PowerIcon } from './icons.tsx';
+import { CogIcon, MoonIcon, PencilIcon, PowerIcon } from './icons.tsx';
 import { AddTiles, arranged, layoutOf, TileGrid, type Layout } from './EditTiles.tsx';
 import { SunNotice, SunTile } from './SunCycle.tsx';
 import { TimerTile } from './Timer.tsx';
@@ -17,9 +17,9 @@ import { WasteWidget } from './Waste.tsx';
 import { clock, date } from './format.ts';
 import { WeatherWidget } from './WeatherWidget.tsx';
 
-type HomeProps = { hub: Hub; state: HubState; now: Date; idle: boolean; open: (s: Screen) => void };
+type HomeProps = { hub: Hub; state: HubState; now: Date; idle: boolean; open: (s: Screen) => void; sleep: () => void };
 
-export function Home({ hub, state, now, idle, open }: HomeProps) {
+export function Home({ hub, state, now, idle, open, sleep }: HomeProps) {
   const [confirming, setConfirming] = useState(false);
   const holdTimer = useRef<number>(undefined);
   const [hint, setHint] = useState<'setup' | 'edit'>();
@@ -120,6 +120,9 @@ export function Home({ hub, state, now, idle, open }: HomeProps) {
         <button className="quiet cog" aria-label={t('Setup (hold)')} {...hold(() => open({ name: 'setup' }))} onClick={() => setHint('setup')}>
           <CogIcon />
           {hint === 'setup' && <span className="hint">{t('Hold to open setup')}</span>}
+        </button>
+        <button className="quiet cog" aria-label={t('Clock screen')} onClick={sleep}>
+          <MoonIcon />
         </button>
         <button
           className={confirming ? 'all-off confirming' : 'all-off'}
