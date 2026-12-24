@@ -2,7 +2,7 @@
 
 A touch panel for lights and audio, for a Surface Pro that is always on.
 
-**Status:** phase 3. Philips Hue works with a real bridge. Yamaha MusicCast is supported (tested against fake speakers, not yet real ones).
+**Status:** in use. Philips Hue and Yamaha MusicCast work with real devices; the install and auto-start scripts have not been run yet.
 
 ## Try it
 
