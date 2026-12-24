@@ -9,7 +9,7 @@ import { ConfigStore } from '../src/core/config.ts';
 
 /** A stand-in MusicCast device on its own loopback address. */
 async function fakeSpeaker(address: string, port: number, id: string, name: string, log: string[]) {
-  const device = { artUrl: '/art/cover.jpg', power: 'standby', mute: false, volume: 20, input: 'net_radio', group: '', role: 'none', clients: [] as string[] };
+  const device = { artUrl: '/art/cover.jpg', power: 'standby', mute: false, playback: 'play', volume: 20, input: 'net_radio', group: '', role: 'none', clients: [] as string[] };
   let eventPort = 0;
   const server: Server = createServer(async (req, res) => {
     let text = '';
@@ -35,10 +35,11 @@ async function fakeSpeaker(address: string, port: number, id: string, name: stri
       case '/main/setPower': device.power = query.get('power')!; break;
       case '/main/setVolume': device.volume = Number(query.get('volume')); break;
       case '/main/setInput': device.input = query.get('input')!; break;
+      case '/netusb/setPlayback': device.playback = query.get('playback') === 'pause' ? 'pause' : 'play'; break;
       case '/netusb/getPresetInfo':
         answer = { preset_info: [{ input: 'net_radio', text: 'Jazz FM' }, { input: 'unknown', text: '' }, { input: 'net_radio', text: 'News' }] };
         break;
-      case '/netusb/getPlayInfo': answer = { input: device.input, playback: 'play', artist: device.input === 'spotify' ? 'Some Band' : 'Jazz FM', track: 'A Song', albumart_url: device.artUrl }; break;
+      case '/netusb/getPlayInfo': answer = { input: device.input, playback: device.playback, attribute: 31, play_time: 42, total_time: 200, artist: device.input === 'spotify' ? 'Some Band' : 'Jazz FM', track: 'A Song', albumart_url: device.artUrl }; break;
       case '/netusb/recallPreset': device.input = 'net_radio'; log.push(`${name} netusb/recallPreset${url.search}`); break;
       case '/dist/getDistributionInfo':
         answer = { group_id: device.group, role: device.role, server_zone: 'main', client_list: device.clients.map((ip_address) => ({ ip_address })) };
@@ -130,6 +131,21 @@ describe('yamaha', () => {
     living.event({ main: { status_updated: true } });
     await until(() => speaker('AAA').nowPlaying !== undefined);
     assert.deepEqual(speaker('AAA').nowPlaying, { title: 'A Song', artist: 'Some Band' });
+  });
+
+  it('pauses and skips Spotify, and only Spotify', async () => {
+    const { audio, living, speaker, log } = await setup();
+    Object.assign(living.device, { power: 'on', input: 'spotify' });
+    living.event({ main: { status_updated: true } });
+    await until(() => speaker('AAA').transport !== undefined);
+    const { at, ...transport } = speaker('AAA').transport!;
+    assert.deepEqual(transport, { playing: true, previous: true, next: true, position: 42, duration: 200 });
+    assert.ok(at! <= Date.now());
+    await audio.setPlayback('AAA:main', 'pause');
+    assert.equal(speaker('AAA').transport?.playing, false);
+    await audio.setPlayback('AAA:main', 'next');
+    assert.deepEqual(log, ['Living Room netusb/setPlayback?playback=pause', 'Living Room netusb/setPlayback?playback=next']);
+    await assert.rejects(audio.setPlayback('BBB:main', 'play'), /Nothing to control/);
   });
 
   it('mutes, and unmutes when a volume is chosen', async () => {

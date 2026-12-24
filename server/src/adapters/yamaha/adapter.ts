@@ -1,6 +1,7 @@
 // Yamaha MusicCast through the Extended Control API (Basic and Advanced specifications).
 import { createHash, randomBytes } from 'node:crypto';
 import { createSocket, type Socket } from 'node:dgram';
+import type { PlaybackAction } from '../../../../shared/commands.ts';
 import type { FoundDevice, IntegrationStatus, Speaker, SpeakerInput, Station } from '../../../../shared/model.ts';
 import type { ConfigStore } from '../../core/config.ts';
 import { log } from '../../core/log.ts';
@@ -43,6 +44,10 @@ interface Playing {
   artist: string;
   track: string;
   running: boolean;
+  /** What the player accepts right now. */
+  can: { pause: boolean; previous: boolean; next: boolean };
+  /** Seconds into a Spotify song at the moment `at`, and its length. */
+  time?: { position: number; duration: number; at: number };
   /** Cover image on the device itself. */
   artPath: string;
 }
@@ -258,6 +263,7 @@ export class YamahaAudio implements AudioAdapter {
       );
     }
     const info = device.zones.some((z) => z.power) ? await optional('netusb/getPlayInfo') : undefined;
+    const before = device.playing;
     device.playing =
       info && (info.playback === 'play' || info.playback === 'pause')
         ? {
@@ -265,9 +271,18 @@ export class YamahaAudio implements AudioAdapter {
             artist: String(info.artist ?? ''),
             track: String(info.track ?? ''),
             running: info.playback === 'play',
+            // Bit field from the specification: 4 pause, 8 previous, 16 next.
+            can: { pause: Boolean(info.attribute & 4), previous: Boolean(info.attribute & 8), next: Boolean(info.attribute & 16) },
             artPath: String(info.albumart_url ?? ''),
           }
         : undefined;
+    // The specification marks an unknown time with a negative position or a length of 0.
+    if (device.playing?.input === 'spotify' && info.total_time > 0 && info.play_time >= 0) {
+      const time = { position: Number(info.play_time), duration: Number(info.total_time), at: Date.now() };
+      // A paused song that has not moved is not news.
+      const still = !device.playing.running && before?.time?.position === time.position && before.time.duration === time.duration;
+      device.playing.time = still ? before.time : time;
+    }
   }
 
   /** Name, zones and their inputs and volume range. */
@@ -334,6 +349,11 @@ export class YamahaAudio implements AudioAdapter {
           art: playing?.artPath
             ? `/api/art/${device.id}:${zone.id}?v=${createHash('sha1').update(playing.artPath).digest('hex').slice(0, 10)}`
             : undefined,
+          // Only Spotify for now; other sources have their own rules.
+          transport:
+            playing?.input === 'spotify' && playing.can.pause
+              ? { playing: playing.running, previous: playing.can.previous, next: playing.can.next, ...playing.time }
+              : undefined,
           nowPlaying: playing?.track ? { title: playing.track, artist: playing.artist } : undefined,
           linkedTo: master && `${master.id}:${master.group.serverZone}`,
           grouping: device.group.building || undefined,
@@ -383,7 +403,7 @@ export class YamahaAudio implements AudioAdapter {
     if (station) {
       await device.client.get(`netusb/recallPreset?zone=${zone.id}&num=${station.num}`);
       zone.input = 'net_radio';
-      device.playing = { input: 'net_radio', artist: station.name, track: '', running: true, artPath: '' };
+      device.playing = { input: 'net_radio', artist: station.name, track: '', running: true, can: { pause: false, previous: false, next: false }, artPath: '' };
     }
     if (patch.volume !== undefined) {
       const raw = zone.min + Math.round(((patch.volume / 100) * (zone.max - zone.min)) / zone.step) * zone.step;
@@ -397,6 +417,26 @@ export class YamahaAudio implements AudioAdapter {
       zone.muted = mute;
     }
     this.#emit();
+  }
+
+  async setPlayback(speakerId: string, action: PlaybackAction): Promise<void> {
+    const { device, zone } = this.#target(speakerId);
+    // The player belongs to the whole device, so make sure this zone is the one listening to it.
+    if (!zone.power || zone.input !== 'spotify' || device.playing?.input !== 'spotify') throw new Error('Nothing to control');
+    await device.client.get(`netusb/setPlayback?playback=${action}`);
+    if (action === 'play' || action === 'pause') {
+      const { time, running } = device.playing;
+      // The clock stops or starts here, so count what has passed until now.
+      if (time) {
+        const position = time.position + (running ? (Date.now() - time.at) / 1000 : 0);
+        device.playing.time = { ...time, position: Math.min(time.duration, position), at: Date.now() };
+      }
+      device.playing.running = action === 'play';
+      this.#emit();
+      return;
+    }
+    // The new song takes a moment. Events report it too, but they can be blocked.
+    setTimeout(() => void this.#refresh(device), 800).unref();
   }
 
   #serverOf(client: Device): Device | undefined {

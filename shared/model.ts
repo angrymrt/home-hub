@@ -46,6 +46,16 @@ export interface Speaker {
   art?: string;
   /** The song that is on, as far as the speaker knows it. */
   nowPlaying?: { title: string; artist: string };
+  /** Set while what is on can be paused or skipped from the panel. */
+  transport?: {
+    playing: boolean;
+    previous: boolean;
+    next: boolean;
+    /** Seconds into the song at the moment `at` (ms since 1970), and its length. Absent when unknown. */
+    position?: number;
+    duration?: number;
+    at?: number;
+  };
   /** Set when this speaker plays along with another one. */
   linkedTo?: string;
   /** A group is still being set up; some devices take minutes. */

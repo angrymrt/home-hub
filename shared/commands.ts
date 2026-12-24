@@ -1,9 +1,12 @@
 import type { HubState, LightGroup, Speaker } from './model.ts';
 
+export type PlaybackAction = 'play' | 'pause' | 'previous' | 'next';
+
 export type Command =
   | { type: 'lights.set'; lightGroupId: string; on?: boolean; brightness?: number }
   | { type: 'scene.activate'; lightGroupId: string; sceneId: string }
   | { type: 'speaker.set'; speakerId: string; power?: boolean; volume?: number; mute?: boolean; input?: string; station?: number }
+  | { type: 'speaker.playback'; speakerId: string; action: PlaybackAction }
   | { type: 'speaker.group'; masterId: string; memberIds: string[] }
   | { type: 'all.off' };
 
@@ -18,6 +21,9 @@ export function commandKey(c: Command): string {
       return `${c.type}:${c.lightGroupId}`;
     case 'speaker.set':
       return `${c.type}:${c.speakerId}:${Object.keys(c).sort().join(',')}`;
+    case 'speaker.playback':
+      // A later play or pause replaces a waiting one; a skip must not.
+      return `${c.type}:${c.speakerId}:${c.action === 'play' || c.action === 'pause' ? 'state' : c.action}`;
     case 'speaker.group':
       return `${c.type}:${c.masterId}`;
     case 'all.off':
@@ -64,9 +70,14 @@ export function applyCommand(state: HubState, c: Command): HubState {
                 : s.station,
           nowPlaying: c.input !== undefined || c.station !== undefined ? undefined : s.nowPlaying,
           art: c.input !== undefined || c.station !== undefined ? undefined : s.art,
+          transport: c.power === false || c.input !== undefined || c.station !== undefined ? undefined : s.transport,
           linkedTo: c.power === false || c.input !== undefined || c.station !== undefined ? undefined : s.linkedTo,
         };
       });
+    case 'speaker.playback':
+      // A skip changes the song, which only the speaker knows.
+      if (c.action !== 'play' && c.action !== 'pause') return state;
+      return speakers((s) => (s.id === c.speakerId && s.transport ? { ...s, transport: { ...s.transport, playing: c.action === 'play' } } : s));
     case 'speaker.group':
       return speakers((s) => {
         if (c.memberIds.includes(s.id)) return { ...s, power: true, linkedTo: c.masterId };
@@ -75,7 +86,7 @@ export function applyCommand(state: HubState, c: Command): HubState {
         return s;
       });
     case 'all.off': {
-      const off = speakers((s) => ({ ...s, power: false, linkedTo: undefined }));
+      const off = speakers((s) => ({ ...s, power: false, linkedTo: undefined, transport: undefined }));
       return {
         ...off,
         lights: Object.fromEntries(

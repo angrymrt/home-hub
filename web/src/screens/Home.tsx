@@ -9,6 +9,7 @@ import { CalendarTile } from './Agenda.tsx';
 import { CogIcon, PencilIcon, PowerIcon } from './icons.tsx';
 import { AddTiles, arranged, layoutOf, TileGrid, type Layout } from './EditTiles.tsx';
 import { SunNotice, SunTile } from './SunCycle.tsx';
+import { PlayButton, SongProgress } from './Transport.tsx';
 import { VolumeBar } from './VolumeBar.tsx';
 import { WasteWidget } from './Waste.tsx';
 import { clock, date } from './format.ts';
@@ -149,8 +150,11 @@ function Tile({ hub, state, room, zones, open }: { hub: Hub; state: HubState; ro
   const lit = light?.online && light.on;
   const playing = speakers.some((s) => s.online && s.power);
 
+  // A speaker's own tile is one surface, not a card inside a card.
+  const speakerOnly = !light && zones.length === 0 && speakers.length === 1;
+
   return (
-    <article className={['tile', lit && 'lit', playing && 'playing', failed && 'failed'].filter(Boolean).join(' ')}>
+    <article className={['tile', speakerOnly && 'speaker-tile', lit && 'lit', playing && 'playing', failed && 'failed'].filter(Boolean).join(' ')}>
       <button className="tile-title" onClick={open}>
         <h2>{room.name}{room.zone && <small>{t('Zone')}</small>}</h2>
         <span aria-hidden="true">›</span>
@@ -252,6 +256,8 @@ function MusicButton({ hub, state, speaker, named }: { hub: Hub; state: HubState
       className={['music', on && 'on', on && source.art && 'has-art'].filter(Boolean).join(' ')}
       style={on && source.art ? ({ '--art': `url("${source.art}")` } as CSSProperties) : undefined}
     >
+      <div className="music-main">
+        <div className="music-song">
       <button
         className="music-power"
         disabled={!speaker.online}
@@ -265,6 +271,11 @@ function MusicButton({ hub, state, speaker, named }: { hub: Hub; state: HubState
         <b>{title}</b>
         <span>{detail}</span>
       </button>
+          {/* Playing along: the buttons steer the speaker that leads. */}
+          {on && <PlayButton hub={hub} speaker={source} />}
+        </div>
+        {on && <SongProgress hub={hub} speaker={source} />}
+      </div>
       {on && <VolumeBar hub={hub} speaker={speaker} max={state.settings.maxVolume} />}
     </div>
   );

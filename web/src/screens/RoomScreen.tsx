@@ -3,6 +3,7 @@ import type { HubState, LightGroup, Room, Speaker } from '../../../shared/model.
 import { t } from '../i18n.ts';
 import type { Hub } from '../useHub.ts';
 import { Dimmer } from './Dimmer.tsx';
+import { PlayButton, SongProgress } from './Transport.tsx';
 import { VolumeBar } from './VolumeBar.tsx';
 
 export function RoomScreen({ hub, state, room, onBack }: { hub: Hub; state: HubState; room: Room; onBack: () => void }) {
@@ -68,13 +69,17 @@ function SpeakerCard({ hub, state, speaker }: { hub: Hub; state: HubState; speak
       <p className="brand">YAMAHA <strong>MusicCast</strong></p>
       <h2>{speaker.name} {!speaker.online && <em>{t('Offline')}</em>}</h2>
       {speaker.power && (speaker.nowPlaying || speaker.art) && (
-        <p
+        <div
           className={speaker.art ? 'now-playing has-art' : 'now-playing'}
           style={speaker.art ? ({ '--art': `url("${speaker.art}")` } as CSSProperties) : undefined}
         >
-          <b>{speaker.nowPlaying?.title ?? speaker.station}</b> {speaker.nowPlaying?.artist}
-        </p>
+          <p>
+            <b>{speaker.nowPlaying?.title ?? speaker.station}</b> {speaker.nowPlaying?.artist}
+          </p>
+          <PlayButton hub={hub} speaker={master ?? speaker} />
+        </div>
       )}
+      {speaker.power && <SongProgress hub={hub} speaker={master ?? speaker} />}
       {speaker.grouping && <p className="notice">{t('Grouping… this can take a few minutes.')}</p>}
       <button
         className={speaker.power ? 'toggle on' : 'toggle'}

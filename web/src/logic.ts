@@ -12,12 +12,21 @@ export function targetsOf(c: Command): string[] {
     case 'scene.activate':
       return [c.lightGroupId];
     case 'speaker.set':
+    case 'speaker.playback':
       return [c.speakerId];
     case 'speaker.group':
       return [c.masterId, ...c.memberIds];
     case 'all.off':
       return [];
   }
+}
+
+/** Seconds into the song now, or undefined when the speaker does not say. */
+export function playedAt(transport: { playing: boolean; position?: number; duration?: number; at?: number }, now: number): number | undefined {
+  const { playing, position, duration, at } = transport;
+  if (position === undefined || duration === undefined || at === undefined) return undefined;
+  const passed = playing ? Math.max(0, now - at) / 1000 : 0;
+  return Math.min(duration, position + passed);
 }
 
 /** Brightness for a touch at height y on a vertical bar: bottom is 1, top is 100. */

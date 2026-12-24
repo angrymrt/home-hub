@@ -1,3 +1,4 @@
+import type { PlaybackAction } from '../../../../shared/commands.ts';
 import type { Speaker } from '../../../../shared/model.ts';
 import type { AudioAdapter } from '../types.ts';
 import { MockBase } from './base.ts';
@@ -9,6 +10,8 @@ const inputs = [
   { id: 'tv', name: 'TV' },
 ];
 
+const songs = ['Morning Light', 'Paper Boats', 'Slow River'];
+
 const speaker = (id: string, name: string, power: boolean, volume: number): Speaker => ({
   id,
   name,
@@ -18,6 +21,7 @@ const speaker = (id: string, name: string, power: boolean, volume: number): Spea
   muted: false,
   input: 'spotify',
   art: `/api/art/${id}:demo`,
+  transport: { playing: true, previous: true, next: true, position: 42, duration: 214, at: Date.now() },
   nowPlaying: { title: 'Morning Light', artist: 'The Demo Band' },
   inputs,
   stations: [
@@ -67,7 +71,9 @@ export class MockAudio extends MockBase implements AudioAdapter {
     if (patch.input !== undefined || station) {
       delete target.nowPlaying;
       delete target.art;
+      delete target.transport;
     }
+    if (patch.power === false) delete target.transport;
     if (station) Object.assign(target, { input: 'net_radio', station: station.name });
     if (patch.power === false || patch.input !== undefined || station) delete target.linkedTo;
     if (patch.power === false) this.#unlinkFollowers(id);
@@ -76,6 +82,23 @@ export class MockAudio extends MockBase implements AudioAdapter {
 
   #unlinkFollowers(masterId: string): void {
     for (const s of this.#speakers.values()) if (s.linkedTo === masterId) delete s.linkedTo;
+  }
+
+  async setPlayback(id: string, action: PlaybackAction): Promise<void> {
+    const target = this.#require(id);
+    if (!target.transport) throw new Error('Nothing to control');
+    await this.roundTrip();
+    const { position = 0, at = Date.now(), playing } = target.transport;
+    if (action === 'play' || action === 'pause') {
+      const passed = playing ? (Date.now() - at) / 1000 : 0;
+      target.transport = { ...target.transport, playing: action === 'play', position: position + passed, at: Date.now() };
+    } else {
+      const at = songs.indexOf(target.nowPlaying?.title ?? '');
+      const title = songs[(at + (action === 'next' ? 1 : songs.length - 1)) % songs.length]!;
+      target.nowPlaying = { title, artist: 'The Demo Band' };
+      target.transport = { ...target.transport, playing: true, position: 0, at: Date.now() };
+    }
+    this.emit();
   }
 
   async setGroup(masterId: string, memberIds: string[]): Promise<void> {

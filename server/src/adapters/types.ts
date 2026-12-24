@@ -1,4 +1,5 @@
 // One adapter per integration. A Home Assistant adapter would implement the same interfaces.
+import type { PlaybackAction } from '../../../shared/commands.ts';
 import type { FoundDevice, IntegrationStatus, LightGroup, Speaker } from '../../../shared/model.ts';
 
 export interface Adapter {
@@ -31,6 +32,8 @@ export interface AudioAdapter extends Adapter {
   artwork(speakerId: string): Promise<Artwork | undefined>;
   speakers(): Speaker[];
   setSpeaker(id: string, patch: { power?: boolean; volume?: number; mute?: boolean; input?: string; station?: number }): Promise<void>;
+  /** Only for a speaker that has `transport`. */
+  setPlayback(speakerId: string, action: PlaybackAction): Promise<void>;
   /** An empty member list dissolves the group. */
   setGroup(masterId: string, memberIds: string[]): Promise<void>;
   probe(address: string): Promise<FoundDevice>;

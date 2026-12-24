@@ -1,4 +1,4 @@
-import type { KeyboardEvent, PointerEvent } from 'react';
+import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import type { Speaker } from '../../../shared/model.ts';
 import { t } from '../i18n.ts';
 import { volumeAt } from '../logic.ts';
@@ -25,7 +25,8 @@ export function VolumeBar({ hub, speaker, max }: { hub: Hub; speaker: Speaker; m
   };
   const fromPointer = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
-    set(volumeAt(event.clientX, box.left, box.width, max));
+    // The stylesheet stands the bar up where there is room; up is then louder.
+    set(box.height > box.width ? volumeAt(box.bottom - event.clientY, 0, box.height, max) : volumeAt(event.clientX, box.left, box.width, max));
   };
   const fromKey = (event: KeyboardEvent) => {
     const step = { ArrowRight: 3, ArrowUp: 3, ArrowLeft: -3, ArrowDown: -3 }[event.key];
@@ -61,7 +62,7 @@ export function VolumeBar({ hub, speaker, max }: { hub: Hub; speaker: Speaker; m
         }}
         onKeyDown={fromKey}
       >
-        <div className="volume-fill" style={{ width: `${max ? (level / max) * 100 : 0}%` }} />
+        <div className="volume-fill" style={{ '--level': `${max ? (level / max) * 100 : 0}%` } as CSSProperties} />
         <span>{speaker.muted ? t('Muted') : speaker.volume}</span>
       </div>
     </div>

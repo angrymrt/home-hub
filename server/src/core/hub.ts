@@ -40,6 +40,11 @@ export function parseCommand(input: unknown): Command {
         input: c.input === undefined ? undefined : text(c.input),
         station: num(c.station),
       };
+    case 'speaker.playback': {
+      const action = c.action;
+      if (action !== 'play' && action !== 'pause' && action !== 'previous' && action !== 'next') return fail();
+      return { type: c.type, speakerId: text(c.speakerId), action };
+    }
     case 'speaker.group':
       return {
         type: c.type,
@@ -203,6 +208,8 @@ export class Hub {
         const volume = c.volume === undefined ? undefined : clamp(c.volume, 0, maxVolume);
         return this.audio.setSpeaker(c.speakerId, defined({ power: c.power, volume, mute: c.mute, input: c.input, station: c.station }));
       }
+      case 'speaker.playback':
+        return this.audio.setPlayback(c.speakerId, c.action);
       case 'speaker.group': {
         const members = [...new Set(c.memberIds)].filter((id) => id !== c.masterId);
         return this.audio.setGroup(c.masterId, members);

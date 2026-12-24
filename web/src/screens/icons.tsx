@@ -26,3 +26,14 @@ export const TrashIcon = () => (
     <path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3" />
   </svg>
 );
+
+const solid = (d: string) => (
+  <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="currentColor">
+    <path d={d} />
+  </svg>
+);
+
+export const PlayIcon = () => solid('M8 5v14l11-7z');
+export const PauseIcon = () => solid('M7 5h3.5v14H7zM13.5 5H17v14h-3.5z');
+export const PreviousIcon = () => solid('M6 5h2.5v14H6zM19 5v14l-10-7z');
+export const NextIcon = () => solid('M15.5 5H18v14h-2.5zM5 5l10 7-10 7z');

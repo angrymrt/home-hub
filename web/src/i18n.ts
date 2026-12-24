@@ -41,6 +41,9 @@ const nl: Record<string, string> = {
   'Mute {name}': '{name} dempen',
   'Volume {name}': 'Volume {name}',
   'Muted': 'Gedempt',
+  'Previous song': 'Vorig nummer',
+  'Next song': 'Volgend nummer',
+  'Song progress': 'Voortgang van het nummer',
   'Grouping… this can take a few minutes.': 'Koppelen… dit kan een paar minuten duren.',
   'Radio': 'Radio',
   'Save radio stations as presets in the MusicCast app and they show up here.':
@@ -262,6 +265,7 @@ const nl: Record<string, string> = {
   'Unknown room': 'Onbekende kamer',
   'Unknown scene': 'Onbekende scène',
   'Unknown speaker': 'Onbekende speaker',
+  'Nothing to control': 'Er is niets te bedienen',
   'Unknown station': 'Onbekende zender',
   'Unknown input': 'Onbekende ingang',
 };

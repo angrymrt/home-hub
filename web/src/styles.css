@@ -100,13 +100,44 @@ header { display: flex; align-items: center; gap: 20px; }
 .music-power > span { font-size: 0.85rem; opacity: 0.8; }
 .music-power b { flex: none; font-size: 1.15rem; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .music > .volume-bar { margin: 0 8px 8px; }
+.music-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.music-song { flex: 1; display: flex; align-items: flex-end; }
+.music-song > .music-power { align-self: stretch; min-width: 0; }
+.play-controls { flex: none; display: flex; align-items: center; gap: 6px; }
+.play-controls > .skip-button, .song-progress > button { flex: none; width: 56px; min-height: 56px; padding: 0; border-radius: 28px; display: grid; place-items: center; }
+.play-button { flex: none; width: 60px; min-height: 60px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+.music .play-controls { margin: 0 4px 6px 0; }
+.music .play-button { background: #f1ebfb; color: #35195e; }
+.music .skip-button { background: rgb(255 255 255 / 0.14); }
+.song-progress { flex: none; display: flex; align-items: center; gap: 8px; }
+.music .song-progress { margin: 0 6px 8px; gap: 6px; }
+.music .skip-button, .music .song-progress > button { width: 48px; }
+.song-time { flex: 1; min-width: 0; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.song-time > span { display: flex; justify-content: space-between; margin-top: 4px; opacity: 0.8; }
+.song-bar { height: 8px; border-radius: 4px; overflow: hidden; background: rgb(255 255 255 / 0.2); }
+.song-bar > div { height: 100%; background: var(--music); }
+/* The music, and so the cover, fills a speaker's own tile; the name lies on top of it. */
+.tile.speaker-tile { position: relative; padding: 0; gap: 0; }
+.speaker-tile > .tile-title { position: absolute; inset: 0 0 auto; z-index: 1; min-height: 56px; padding: 8px 18px 0; color: #fff; text-shadow: 0 1px 4px #000; }
+.speaker-tile .music { border: 0; border-radius: 0; padding-top: 56px; }
+/* A card with room to spare stands the volume up on the right, leaving the height to the song. */
+.tile-side { container-type: inline-size; }
+@container (min-width: 180px) {
+  .music { flex-direction: row; }
+  .music > .volume-bar { flex-direction: column-reverse; width: 56px; height: auto; min-height: 132px; margin: 8px 8px 8px 0; }
+  .music .volume-bar > button { width: auto; height: 52px; }
+  .music .volume-track { flex-direction: column; justify-content: flex-start; padding: 10px 0 0; }
+  .music .volume-fill { inset: auto 0 0 0; width: auto; height: var(--level); border-radius: 28px 28px 0 0; }
+}
+/* A card beside a dimmer is too narrow for the song controls; the room screen has them. */
+@container (max-width: 179px) { .music .play-controls, .music .song-progress { display: none; } }
 
 .volume-bar { flex: none; display: flex; align-items: stretch; height: 56px; border-radius: 28px; overflow: hidden; background: rgb(255 255 255 / 0.14); }
 .volume-bar > button { flex: none; width: 60px; min-height: 0; border-radius: 0; padding: 0; display: grid; place-items: center; background: #f1ebfb; color: #35195e; }
 .volume-bar > button:active:not(:disabled) { transform: none; filter: brightness(0.85); }
 .volume-track { flex: 1; position: relative; display: flex; align-items: center; justify-content: flex-end; padding-right: 18px; font-weight: 600; touch-action: none; cursor: pointer; }
 .volume-track[aria-disabled='true'] { opacity: 0.45; }
-.volume-fill { position: absolute; inset: 0 auto 0 0; background: var(--music); border-radius: 0 28px 28px 0; }
+.volume-fill { position: absolute; inset: 0 auto 0 0; width: var(--level); background: var(--music); border-radius: 0 28px 28px 0; }
 .volume-track span { position: relative; }
 .volume-bar.muted > button { background: var(--danger); color: #fff; }
 .volume-bar.muted .volume-fill { opacity: 0.3; }
@@ -115,6 +146,8 @@ header { display: flex; align-items: center; gap: 20px; }
 .card.speaker.failed { border-color: var(--danger); }
 .card.speaker button.on { background: var(--music); color: #fff; }
 .card.speaker input[type='range'] { accent-color: var(--music); }
+.now-playing { display: flex; align-items: flex-end; gap: 12px; margin: 0; }
+.now-playing > p { flex: 1; min-width: 0; margin: 0; }
 .now-playing b { display: block; font-size: 1.3rem; }
 .dimmer { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 100%; max-width: 170px; justify-self: center; align-self: stretch; }
 .dimmer-power { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 14px; font-size: 1rem; }
@@ -152,7 +185,7 @@ input[type='range'] { width: 100%; height: 56px; accent-color: var(--on); touch-
 /* Album art behind the song title, darkened so the text stays readable. */
 .music.on.has-art { background: linear-gradient(rgb(10 6 18 / 0.45), rgb(10 6 18 / 0.85)), var(--art) center / cover; }
 .music.has-art .music-power { justify-content: flex-end; text-shadow: 0 1px 4px #000; }
-.now-playing.has-art { min-height: 220px; display: flex; flex-direction: column; justify-content: flex-end; padding: 14px; border-radius: 18px; color: #fff; text-shadow: 0 1px 4px #000; background: linear-gradient(transparent 30%, rgb(10 6 18 / 0.85)), var(--art) center / cover; }
+.now-playing.has-art { min-height: 220px; padding: 14px; border-radius: 18px; color: #fff; text-shadow: 0 1px 4px #000; background: linear-gradient(transparent 30%, rgb(10 6 18 / 0.85)), var(--art) center / cover; }
 
 /* Lights in the style of the Hue app: a warm sunset gradient and a switch. */
 :root { --hue: linear-gradient(0deg, #ff4f7b, #ff8a3d 50%, #ffd166); --hue-side: linear-gradient(110deg, #ffd166, #ff8a3d 55%, #ff4f7b); }
