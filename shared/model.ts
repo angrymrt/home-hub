@@ -159,6 +159,7 @@ export interface Settings {
   calendarEvents: number; // how many the dashboard tile lists
   wasteIn: 'bar' | 'calendar' | 'both'; // where collection days appear
   sunInBar: boolean; // sunrise and sunset in the top bar, besides any tile
+  timerChoices: number[]; // the quick choices on the timer tile, in minutes
   clockSpeaker?: string; // the speaker whose song shows on the clock screen
 }
 

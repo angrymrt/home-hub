@@ -11,7 +11,7 @@ const state: HubState = {
   lights: { a: { id: 'a', kind: 'room', name: 'A', online: true, on: false, brightness: 50, scenes: [] } },
   speakers: {},
   integrations: { lights: { online: true, mock: true }, audio: { online: true, mock: true } },
-  settings: { maxVolume: 60, language: 'en', calendarEvents: 5, wasteIn: 'both', sunInBar: false },
+  settings: { maxVolume: 60, language: 'en', calendarEvents: 5, wasteIn: 'both', sunInBar: false, timerChoices: [1, 5, 10, 15] },
 };
 
 it('shows a tap at once, and the old value again once it is no longer pending', () => {

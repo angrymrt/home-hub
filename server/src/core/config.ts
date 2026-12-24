@@ -18,7 +18,7 @@ export interface Config {
 }
 
 export const defaultConfig = (): Config => ({
-  settings: { maxVolume: 60, language: 'en', calendarEvents: 5, wasteIn: 'both', sunInBar: false },
+  settings: { maxVolume: 60, language: 'en', calendarEvents: 5, wasteIn: 'both', sunInBar: false, timerChoices: [1, 5, 10, 15] },
   extraRooms: [],
   speakerRooms: {},
   hiddenRooms: [],

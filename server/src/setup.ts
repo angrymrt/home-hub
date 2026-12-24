@@ -160,6 +160,13 @@ export function setupRoutes(hub: Hub): SetupRoutes {
       void hub.waste.refresh();
       return done();
     },
+    'timer/choices': async (body) => {
+      const { minutes } = body;
+      const fine = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 180;
+      if (!Array.isArray(minutes) || minutes.length !== 4 || !minutes.every(fine)) throw new Error('Invalid value');
+      hub.config.update({ settings: { ...hub.config.current.settings, timerChoices: minutes as number[] } });
+      return done();
+    },
     'clock/speaker': async (body) => {
       // An empty value shows nothing.
       const speakerId = body.speakerId === '' ? undefined : text(body.speakerId, 100);

@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { HubState } from '../../../shared/model.ts';
 import { t } from '../i18n.ts';
 import { countdown } from '../logic.ts';
 import type { Hub } from '../useHub.ts';
 
-const choices = [1, 5, 10, 15];
+const steps = [-10, -1, 1, 10];
+const LONGEST = 180; // minutes that can be dialled in
 const RING_FOR_MS = 120_000;
 
 let audio: AudioContext | undefined;
@@ -56,10 +57,12 @@ export function Alarm({ onStop }: { onStop: () => void }) {
 }
 
 export function TimerTile({ hub, state, now, small }: { hub: Hub; state: HubState; now: Date; small?: boolean }) {
+  const choices = state.settings.timerChoices;
+  const [minutes, setMinutes] = useState(choices[1]!); // what Start will run
   // The clock ticks once a second and may lag a tap, so never show more than what was set.
   const left = state.timer && state.timer.endsAt - Math.max(now.getTime(), Date.now());
   const set = (seconds: number) => hub.send({ type: 'timer.set', seconds });
-  const more = () => set(Math.ceil(Math.max(0, left ?? 0) / 1000) + 60);
+  const seconds = Math.ceil(Math.max(0, left ?? 0) / 1000);
   const failed = hub.failed.has('timer') ? ' failed' : '';
 
   if (small) {
@@ -67,7 +70,7 @@ export function TimerTile({ hub, state, now, small }: { hub: Hub; state: HubStat
       <article className={`small-tile timer-small${failed}`}>
         <b>{left === undefined ? t('Timer') : countdown(left)}</b>
         {left === undefined ? (
-          <button onClick={() => set(5 * 60)}>{t('{minutes} min', { minutes: 5 })}</button>
+          <button onClick={() => set(choices[1]! * 60)}>{t('{minutes} min', { minutes: choices[1]! })}</button>
         ) : (
           <button aria-label={t('Stop timer')} onClick={() => set(0)}>{t('Stop')}</button>
         )}
@@ -75,26 +78,40 @@ export function TimerTile({ hub, state, now, small }: { hub: Hub; state: HubStat
     );
   }
 
+  // Changes the time that is counting down, or else the time about to be started.
+  const step = (by: number) => (left === undefined ? setMinutes(minutes + by) : set(seconds + by * 60));
+  // Taking off more than there is would end the timer by surprise.
+  const possible = (by: number) =>
+    left === undefined ? minutes + by >= 1 && minutes + by <= LONGEST : seconds + by * 60 > 0;
+
   return (
     <article className={`tile${failed}`}>
       <div className="tile-head">
         <h2>{t('Timer')}</h2>
       </div>
-      {left === undefined ? (
-        <div className="timer-choices">
-          {choices.map((minutes) => (
-            <button key={minutes} onClick={() => set(minutes * 60)}>{t('{minutes} min', { minutes })}</button>
+      <div className="timer-body">
+        {/* The time and its button share a line, so the steps still fit in a short tile. */}
+        <div className="timer-main">
+          <div className="timer-left" role="timer">{countdown(left ?? minutes * 60_000)}</div>
+          {left === undefined ? (
+            <button className="on timer-go" onClick={() => set(minutes * 60)}>{t('Start')}</button>
+          ) : (
+            <button className="timer-go" aria-label={t('Stop timer')} onClick={() => set(0)}>{t('Stop')}</button>
+          )}
+        </div>
+        <div className="timer-row">
+          {steps.map((by) => (
+            <button key={by} disabled={!possible(by)} onClick={() => step(by)}>{by > 0 ? `+${by}` : `−${-by}`}</button>
           ))}
         </div>
-      ) : (
-        <>
-          <div className="timer-left" role="timer">{countdown(left)}</div>
-          <div className="timer-choices">
-            <button onClick={more}>{t('+1 min')}</button>
-            <button aria-label={t('Stop timer')} onClick={() => set(0)}>{t('Stop')}</button>
+        {left === undefined && (
+          <div className="timer-row timer-quick">
+            {choices.map((choice, i) => (
+              <button key={i} onClick={() => set(choice * 60)}>{t('{minutes} min', { minutes: choice })}</button>
+            ))}
           </div>
-        </>
-      )}
+        )}
+      </div>
     </article>
   );
 }

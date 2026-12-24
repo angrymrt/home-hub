@@ -94,6 +94,22 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
           </div>
         </section>
         <section className="card">
+          <h2>{t('Timer')}</h2>
+          <p className="note">{t('The quick choices on the timer tile.')}</p>
+          {state.settings.timerChoices.map((minutes, i) => (
+            <div className="row" key={i}>
+              <span className="name">{t('{minutes} min', { minutes })}</span>
+              {[-10, -1, 1, 10].map((by) => (
+                <button
+                  key={by}
+                  disabled={busy || minutes + by < 1 || minutes + by > 180}
+                  onClick={() => run(async () => void (await call('timer/choices', { minutes: state.settings.timerChoices.map((m, at) => (at === i ? m + by : m)) })))}
+                >
+                  {by > 0 ? `+${by}` : `−${-by}`}
+                </button>
+              ))}
+            </div>
+          ))}
           <h2>{t('Dashboard')}</h2>
           <p className="note">{t('Arrange the tiles on the dashboard itself: hold the pencil.')}</p>
           {state.integrations.lights.mock && (
