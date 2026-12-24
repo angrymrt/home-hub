@@ -121,10 +121,12 @@ export function CalendarTile({ state, now, open, openWaste, small }: TileProps) 
   }
   return (
     <article className="tile">
-      <button className="tile-title" onClick={open}>
-        <h2>{t('Calendar')}</h2>
-        <span aria-hidden="true">{'\u203a'}</span>
-      </button>
+      <div className="tile-head">
+        <button className="tile-title" onClick={open}>
+          <h2>{t('Calendar')}</h2>
+          <span aria-hidden="true">{'\u203a'}</span>
+        </button>
+      </div>
       <div className="agenda">{events.length ? events : <p className="note">{t('Nothing planned.')}</p>}</div>
       {selected && <Details item={selected} state={state} now={now} onClose={() => setSelected(undefined)} />}
     </article>

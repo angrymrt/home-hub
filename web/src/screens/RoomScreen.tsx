@@ -4,6 +4,7 @@ import { t } from '../i18n.ts';
 import type { Hub } from '../useHub.ts';
 import { Dimmer } from './Dimmer.tsx';
 import { PlayButton, SongProgress } from './Transport.tsx';
+import { Switch } from './Switch.tsx';
 import { VolumeBar } from './VolumeBar.tsx';
 
 export function RoomScreen({ hub, state, room, onBack }: { hub: Hub; state: HubState; room: Room; onBack: () => void }) {
@@ -35,8 +36,18 @@ export function RoomScreen({ hub, state, room, onBack }: { hub: Hub; state: HubS
 function LightCard({ hub, light, title }: { hub: Hub; light: LightGroup; title: string }) {
   return (
     <section className={hub.failed.has(light.id) ? 'card lights failed' : 'card lights'}>
-      <p className="brand">PHILIPS <strong>hue</strong></p>
-      <h2>{title} {!light.online && <em>{t('Offline')}</em>}</h2>
+      <div className="card-head">
+        <div>
+          <p className="brand">PHILIPS <strong>hue</strong></p>
+          <h2>{title} {!light.online && <em>{t('Offline')}</em>}</h2>
+        </div>
+        <Switch
+          on={light.online && light.on}
+          disabled={!light.online}
+          label={t('Lights {name}', { name: light.name })}
+          onToggle={(on) => hub.send({ type: 'lights.set', lightGroupId: light.id, on })}
+        />
+      </div>
       <Dimmer hub={hub} light={light} />
       {light.online && light.offlineLamps ? <p className="notice">⚠ {t('{count} lamp(s) offline', { count: light.offlineLamps })}</p> : null}
       <div className="choices">
@@ -66,8 +77,19 @@ function SpeakerCard({ hub, state, speaker }: { hub: Hub; state: HubState; speak
 
   return (
     <section className={hub.failed.has(speaker.id) ? 'card speaker failed' : 'card speaker'}>
-      <p className="brand">YAMAHA <strong>MusicCast</strong></p>
-      <h2>{speaker.name} {!speaker.online && <em>{t('Offline')}</em>}</h2>
+      <div className="card-head">
+        <div>
+          <p className="brand">YAMAHA <strong>MusicCast</strong></p>
+          <h2>{speaker.name} {!speaker.online && <em>{t('Offline')}</em>}</h2>
+        </div>
+        <Switch
+          music
+          on={speaker.online && speaker.power}
+          disabled={!speaker.online}
+          label={t('Music {name}', { name: speaker.name })}
+          onToggle={(power) => set({ power })}
+        />
+      </div>
       {speaker.power && (speaker.nowPlaying || speaker.art) && (
         <div
           className={speaker.art ? 'now-playing has-art' : 'now-playing'}
@@ -81,13 +103,6 @@ function SpeakerCard({ hub, state, speaker }: { hub: Hub; state: HubState; speak
       )}
       {speaker.power && <SongProgress hub={hub} speaker={master ?? speaker} />}
       {speaker.grouping && <p className="notice">{t('Grouping… this can take a few minutes.')}</p>}
-      <button
-        className={speaker.power ? 'toggle on' : 'toggle'}
-        disabled={!speaker.online}
-        onClick={() => set({ power: !speaker.power })}
-      >
-        {speaker.power ? t('On') : t('Off')}
-      </button>
       <VolumeBar hub={hub} speaker={speaker} max={max} />
       <div className="choices">
         {speaker.inputs.map((input) => (

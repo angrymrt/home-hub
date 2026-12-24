@@ -4,7 +4,7 @@ import { t } from '../i18n.ts';
 import { levelAt } from '../logic.ts';
 import type { Hub } from '../useHub.ts';
 
-/** Wall-dimmer control: ON/OFF on top, a vertical bar below that is tapped or dragged. */
+/** Wall-dimmer control: a vertical bar that is tapped or dragged. Switching on and off is the Switch above it. */
 export function Dimmer({ hub, light }: { hub: Hub; light: LightGroup }) {
   const on = light.online && light.on;
   const set = (brightness: number) => {
@@ -24,19 +24,6 @@ export function Dimmer({ hub, light }: { hub: Hub; light: LightGroup }) {
 
   return (
     <div className={on ? 'dimmer on' : 'dimmer'}>
-      <button
-        className="dimmer-power"
-        disabled={!light.online}
-        aria-pressed={on}
-        aria-label={t('Lights {name}', { name: light.name })}
-        onClick={() => hub.send({ type: 'lights.set', lightGroupId: light.id, on: !light.on })}
-      >
-        <span title={light.offlineLamps ? t('{count} lamp(s) offline', { count: light.offlineLamps }) : undefined}>
-          {light.online ? `${light.brightness}%` : ''}
-          {light.online && light.offlineLamps ? ' ⚠' : ''}
-        </span>
-        <b>{!light.online ? t('Offline') : light.on ? t('ON') : t('OFF')}</b>
-      </button>
       <div
         className="dimmer-track"
         role="slider"
@@ -58,6 +45,10 @@ export function Dimmer({ hub, light }: { hub: Hub; light: LightGroup }) {
         onKeyDown={fromKey}
       >
         <div className="dimmer-fill" style={{ height: `${light.online ? light.brightness : 0}%` }} />
+        <span className="dimmer-level" title={light.offlineLamps ? t('{count} lamp(s) offline', { count: light.offlineLamps }) : undefined}>
+          {light.online ? `${light.brightness}%` : t('Offline')}
+          {light.online && light.offlineLamps ? ' ⚠' : ''}
+        </span>
         <span className="hue-brand" aria-hidden="true">
           PHILIPS <strong>hue</strong>
         </span>

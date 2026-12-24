@@ -10,6 +10,7 @@ import { CogIcon, PencilIcon, PowerIcon } from './icons.tsx';
 import { AddTiles, arranged, layoutOf, TileGrid, type Layout } from './EditTiles.tsx';
 import { SunNotice, SunTile } from './SunCycle.tsx';
 import { PlayButton, SongProgress } from './Transport.tsx';
+import { Switch } from './Switch.tsx';
 import { VolumeBar } from './VolumeBar.tsx';
 import { WasteWidget } from './Waste.tsx';
 import { clock, date } from './format.ts';
@@ -155,16 +156,35 @@ function Tile({ hub, state, room, zones, open }: { hub: Hub; state: HubState; ro
 
   return (
     <article className={['tile', speakerOnly && 'speaker-tile', lit && 'lit', playing && 'playing', failed && 'failed'].filter(Boolean).join(' ')}>
-      <button className="tile-title" onClick={open}>
-        <h2>{room.name}{room.zone && <small>{t('Zone')}</small>}</h2>
-        <span aria-hidden="true">›</span>
-      </button>
+      <div className="tile-head">
+        <button className="tile-title" onClick={open}>
+          <h2>{room.name}{room.zone && <small>{t('Zone')}</small>}</h2>
+          <span aria-hidden="true">›</span>
+        </button>
+        {light && (
+          <Switch
+            on={Boolean(lit)}
+            disabled={!light.online}
+            label={t('Lights {name}', { name: light.name })}
+            onToggle={(on) => hub.send({ type: 'lights.set', lightGroupId: light.id, on })}
+          />
+        )}
+        {speakerOnly && (
+          <Switch
+            music
+            on={playing}
+            disabled={!speakers[0]!.online}
+            label={t('Music {name}', { name: speakers[0]!.name })}
+            onToggle={(power) => hub.send({ type: 'speaker.set', speakerId: speakers[0]!.id, power })}
+          />
+        )}
+      </div>
       <div className="tile-body">
         {light && <Dimmer hub={hub} light={light} />}
         {(speakers.length > 0 || zones.length > 0) && (
           <div className="tile-side">
             {speakers.map((speaker) => (
-              <MusicButton key={speaker.id} hub={hub} state={state} speaker={speaker} named={speakers.length > 1} />
+              <MusicButton key={speaker.id} hub={hub} state={state} speaker={speaker} named={speakers.length > 1} switched={!speakerOnly} />
             ))}
             {zones.length > 0 && (
               <div className="zones">
@@ -192,7 +212,7 @@ function Tile({ hub, state, room, zones, open }: { hub: Hub; state: HubState; ro
   );
 }
 
-/** One row: tap to switch, the arrow opens the room for dimming and everything else. */
+/** One row: the name opens the room for dimming and everything else, the switch is on the right. */
 function SmallTile({ hub, state, room, open }: { hub: Hub; state: HubState; room: Room; open: () => void }) {
   const light = room.lightGroupId ? state.lights[room.lightGroupId] : undefined;
   const speakers = room.speakerIds.map((id) => state.speakers[id]).filter((s) => s !== undefined);
@@ -202,42 +222,35 @@ function SmallTile({ hub, state, room, open }: { hub: Hub; state: HubState; room
 
   return (
     <article className={['small-tile', lit && 'lit', playing && 'playing', failed && 'failed'].filter(Boolean).join(' ')}>
-      {light ? (
-        <button
-          className={lit ? 'small-main on' : 'small-main'}
-          disabled={!light.online}
-          aria-pressed={lit}
-          onClick={() => hub.send({ type: 'lights.set', lightGroupId: light.id, on: !light.on })}
-        >
-          <b>{room.name}</b>
-          <span>{!light.online ? t('Offline') : light.on ? t('ON') : t('OFF')}</span>
-        </button>
-      ) : (
-        <span className="small-main">
-          <b>{room.name}</b>
-        </span>
-      )}
-      {speakers.map((speaker) => (
-        <button
-          key={speaker.id}
-          className={speaker.online && speaker.power ? 'small-music on' : 'small-music'}
-          disabled={!speaker.online}
-          aria-pressed={speaker.online && speaker.power}
-          aria-label={t('Music {name}', { name: speaker.name })}
-          onClick={() => hub.send({ type: 'speaker.set', speakerId: speaker.id, power: !speaker.power })}
-        >
-          🔊
-        </button>
-      ))}
-      <button className="small-open" onClick={open} aria-label={t('Open {name}', { name: room.name })}>
-        ›
+      <button className="small-main" onClick={open} aria-label={t('Open {name}', { name: room.name })}>
+        <b>{room.name}</b>
+        <span aria-hidden="true">›</span>
       </button>
+      {speakers.map((speaker) => (
+        <Switch
+          key={speaker.id}
+          music
+          text="🔊"
+          on={speaker.online && speaker.power}
+          disabled={!speaker.online}
+          label={t('Music {name}', { name: speaker.name })}
+          onToggle={(power) => hub.send({ type: 'speaker.set', speakerId: speaker.id, power })}
+        />
+      ))}
+      {light && (
+        <Switch
+          on={Boolean(lit)}
+          disabled={!light.online}
+          label={t('Lights {name}', { name: light.name })}
+          onToggle={(on) => hub.send({ type: 'lights.set', lightGroupId: light.id, on })}
+        />
+      )}
     </article>
   );
 }
 
 /** Music is blue and card-shaped, so it cannot be mistaken for a light. */
-function MusicButton({ hub, state, speaker, named }: { hub: Hub; state: HubState; speaker: Speaker; named: boolean }) {
+function MusicButton({ hub, state, speaker, named, switched }: { hub: Hub; state: HubState; speaker: Speaker; named: boolean; switched: boolean }) {
   const on = speaker.online && speaker.power;
   const master = speaker.linkedTo ? state.speakers[speaker.linkedTo] : undefined;
   const source = master ?? speaker;
@@ -257,12 +270,23 @@ function MusicButton({ hub, state, speaker, named }: { hub: Hub; state: HubState
       style={on && source.art ? ({ '--art': `url("${source.art}")` } as CSSProperties) : undefined}
     >
       <div className="music-main">
+        {switched && (
+          <div className="music-switch-row">
+            <Switch
+              music
+              on={on}
+              disabled={!speaker.online}
+              label={t('Music {name}', { name: speaker.name })}
+              onToggle={(power) => hub.send({ type: 'speaker.set', speakerId: speaker.id, power })}
+            />
+          </div>
+        )}
         <div className="music-song">
       <button
         className="music-power"
         disabled={!speaker.online}
-        aria-pressed={on}
-        onClick={() => hub.send({ type: 'speaker.set', speakerId: speaker.id, power: !speaker.power })}
+        // Tapping the card may start the music, but only the switch stops it.
+        onClick={() => !speaker.power && hub.send({ type: 'speaker.set', speakerId: speaker.id, power: true })}
       >
         <span className="brand">
           YAMAHA <strong>MusicCast</strong>

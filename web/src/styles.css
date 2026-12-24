@@ -76,12 +76,31 @@ header { display: flex; align-items: center; gap: 20px; }
 .small-tile.lit { border-color: var(--on); }
 .small-tile.failed { border-color: var(--danger); animation: shake 0.4s; }
 .small-tile button { min-height: 56px; }
-.small-main { flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 14px; }
+.small-main { flex: 1; min-width: 0; display: flex; justify-content: flex-start; align-items: center; gap: 10px; padding: 0 14px; }
 .small-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.small-music, .small-open { flex: none; min-width: 56px; padding: 0 12px; }
-.small-music.on { background: var(--music); color: #fff; }
+.small-tile .switch { min-height: 56px; }
 /* Rooms needs the most width: it gets its own column, the other cards stack beside it. */
-.tile-title { flex: none; min-height: 48px; background: transparent; display: flex; justify-content: space-between; align-items: center; padding: 0 4px; text-align: left; }
+.tile-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tile-title { flex: 1; min-width: 0; min-height: 48px; background: transparent; display: flex; gap: 10px; align-items: center; padding: 0 4px; text-align: left; }
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.switch, .switch.on, .card.lights .switch.on, .card.speaker .switch.on { flex: none; min-height: 48px; padding: 0 2px; background: transparent; display: grid; place-items: center; }
+.switch b { position: relative; min-width: 78px; padding: 8px 36px 8px 14px; border-radius: 999px; background: #4a5263; color: #fff; font-size: 0.85rem; text-align: left; text-shadow: none; }
+.switch b::after { content: ''; position: absolute; top: 50%; right: 4px; width: 26px; height: 26px; translate: 0 -50%; border-radius: 50%; background: #fff; }
+.switch.on b { background: var(--hue-side); color: #2a0d00; }
+.switch.music-switch.on b { background: var(--music); color: #fff; }
+.music-switch-row { display: flex; justify-content: flex-end; padding: 4px 8px 0; }
+/* One column wide: a smaller switch, so the name still fits. */
+.tile { container: tile / inline-size; }
+@container tile (max-width: 300px) {
+  .tile-title { gap: 6px; }
+  .tile-title h2 { font-size: 1.15rem; }
+  .switch b { min-width: 56px; padding: 7px 26px 7px 8px; font-size: 0.7rem; }
+  .switch b::after { width: 20px; height: 20px; }
+  .music-switch-row { padding: 2px 2px 0; }
+}
+/* A short bar has room for its level only. */
+.dimmer-track { container: track / size; }
+@container track (max-height: 80px) { .hue-brand { display: none; } }
 .tile-title h2 { font-size: 1.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-title small { display: inline-block; margin-left: 10px; font-size: 0.8rem; font-weight: 400; color: var(--muted); }
 .tile-body { flex: 1; min-height: 0; display: flex; gap: 12px; justify-content: center; }
@@ -118,7 +137,7 @@ header { display: flex; align-items: center; gap: 20px; }
 .song-bar > div { height: 100%; background: var(--music); }
 /* The music, and so the cover, fills a speaker's own tile; the name lies on top of it. */
 .tile.speaker-tile { position: relative; padding: 0; gap: 0; }
-.speaker-tile > .tile-title { position: absolute; inset: 0 0 auto; z-index: 1; min-height: 56px; padding: 8px 18px 0; color: #fff; text-shadow: 0 1px 4px #000; }
+.speaker-tile > .tile-head { position: absolute; inset: 0 0 auto; z-index: 1; min-height: 56px; padding: 8px 14px 0 18px; color: #fff; text-shadow: 0 1px 4px #000; }
 .speaker-tile .music { border: 0; border-radius: 0; padding-top: 56px; }
 /* A card with room to spare stands the volume up on the right, leaving the height to the song. */
 .tile-side { container-type: inline-size; }
@@ -129,8 +148,14 @@ header { display: flex; align-items: center; gap: 20px; }
   .music .volume-track { flex-direction: column; justify-content: flex-start; padding: 10px 0 0; }
   .music .volume-fill { inset: auto 0 0 0; width: auto; height: var(--level); border-radius: 28px 28px 0 0; }
 }
+/* On its own tile, everything keeps the same distance from the edge: the switch, the name, the volume. */
+.speaker-tile .music-power { padding-left: 22px; }
+@container (min-width: 180px) {
+  .speaker-tile .music > .volume-bar { margin: 8px 16px 16px 0; }
+  .speaker-tile .music-main { padding-bottom: 10px; }
+}
 /* A card beside a dimmer is too narrow for the song controls; the room screen has them. */
-@container (max-width: 179px) { .music .play-controls, .music .song-progress { display: none; } }
+@container (max-width: 179px) { .music .play-controls, .music .song-progress { display: none; } .music-power > .brand { display: none; } .music-power { min-height: 48px; padding: 2px 8px; } }
 
 .volume-bar { flex: none; display: flex; align-items: stretch; height: 56px; border-radius: 28px; overflow: hidden; background: rgb(255 255 255 / 0.14); }
 .volume-bar > button { flex: none; width: 60px; min-height: 0; border-radius: 0; padding: 0; display: grid; place-items: center; background: #f1ebfb; color: #35195e; }
@@ -150,8 +175,6 @@ header { display: flex; align-items: center; gap: 20px; }
 .now-playing > p { flex: 1; min-width: 0; margin: 0; }
 .now-playing b { display: block; font-size: 1.3rem; }
 .dimmer { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 100%; max-width: 170px; justify-self: center; align-self: stretch; }
-.dimmer-power { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 14px; font-size: 1rem; }
-.dimmer.on .dimmer-power b { color: var(--on); }
 .dimmer-track { flex: 1; min-height: 170px; position: relative; overflow: hidden; border-radius: 22px; background: var(--track); touch-action: none; cursor: pointer; }
 .dimmer-track[aria-disabled='true'] { opacity: 0.45; cursor: default; }
 .dimmer-fill { position: absolute; inset: auto 0 0 0; background: #57482a; }
@@ -193,17 +216,14 @@ input[type='range'] { width: 100%; height: 56px; accent-color: var(--on); touch-
 .dimmer-track { background: #15121a; border: 1px solid #ffffff14; }
 .dimmer.on .dimmer-fill { background: var(--hue); }
 .dimmer .dimmer-fill { background: linear-gradient(#5a463c, #46303a); }
+.dimmer-level { position: absolute; left: 0; right: 0; top: 8px; text-align: center; font-weight: 600; text-shadow: 0 1px 3px #000a; pointer-events: none; }
 .hue-brand { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 0.65rem; letter-spacing: 0.2em; color: #fff; text-shadow: 0 1px 3px #000a; pointer-events: none; }
 .hue-brand strong { font-size: 1.05rem; letter-spacing: 0; }
 
-.dimmer-power b { position: relative; flex: none; min-width: 66px; padding: 5px 28px 5px 10px; border-radius: 999px; background: #4a5263; font-size: 0.8rem; text-align: left; }
-.dimmer-power b::after { content: ''; position: absolute; top: 50%; right: 4px; width: 20px; height: 20px; translate: 0 -50%; border-radius: 50%; background: #fff; }
-.dimmer.on .dimmer-power b { background: var(--hue-side); color: #2a0d00; }
 
 .tile.lit, .small-tile.lit { border-color: #ff8a3d; }
 .zones button.on, .small-main.on, .card.lights button.on { background: var(--hue-side); color: #2a0d00; }
 .card.lights { background: linear-gradient(165deg, #2b1a1c, var(--card) 55%); }
-.dimmer-power { padding: 0 8px 0 12px; white-space: nowrap; }
 
 /* Weather on the home screen opens the forecast. */
 button.clock { background: transparent; padding: 0; min-height: 76px; justify-content: center; text-align: left; }
@@ -287,7 +307,6 @@ button.waste { background: transparent; min-height: 76px; padding: 0 12px; }
 .home header .quiet.cog { position: relative; width: 76px; min-height: 76px; padding: 0; display: grid; place-items: center; }
 .cog .hint { position: absolute; top: 100%; right: 0; z-index: 2; white-space: nowrap; background: var(--button); color: var(--text); padding: 10px 14px; border-radius: 12px; font-size: 0.9rem; pointer-events: none; }
 .home header .all-off { min-width: 88px; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 22px; font-size: 1.2rem; }
-.dimmer-power { padding: 0 5px 0 8px; gap: 4px; font-size: 0.9rem; } .dimmer-power b { min-width: 58px; padding: 5px 25px 5px 7px; font-size: 0.75rem; }
 
 .agenda { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 6px; }
 .event { flex: none; display: flex; gap: 10px; align-items: stretch; }
