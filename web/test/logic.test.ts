@@ -3,7 +3,7 @@ import { it } from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import type { Command, CommandResult } from '../../shared/commands.ts';
 import type { HubState } from '../../shared/model.ts';
-import { CommandQueue, agendaOf, beaufort, dayLabel, dashboardOf, levelAt, moveTo, sizeFor, project, tilesFor, viewOf, volumeAt, sunState, isNight, pullProgress } from '../src/logic.ts';
+import { CommandQueue, agendaOf, beaufort, dayLabel, dashboardOf, levelAt, moveTo, sizeFor, project, tilesFor, viewOf, volumeAt, sunState, isNight, pullProgress, countdown } from '../src/logic.ts';
 
 const state: HubState = {
   rev: 1,
@@ -133,4 +133,8 @@ it('night runs from midnight until 7:00', () => {
 it('refreshes only on a downward pull from the top edge', () => {
   const pull = (x: number, y: number, dx: number, dy: number) => pullProgress({ x, y }, { x: x + dx, y: y + dy }) >= 1;
   assert.deepEqual([pull(400, 20, 10, 200), pull(400, 300, 0, 200), pull(400, 20, 300, 200), pull(400, 20, 0, 100)], [true, false, false, false]);
+});
+
+it('counts down, rounding up', () => {
+  assert.deepEqual([countdown(245_000), countdown(400), countdown(-5), countdown(3_720_000)], ['4:05', '0:01', '0:00', '1:02:00']);
 });

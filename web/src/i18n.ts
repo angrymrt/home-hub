@@ -5,6 +5,11 @@ export type Language = 'en' | 'nl';
 const nl: Record<string, string> = {
   // General
   'Starting…': 'Starten…',
+  'Timer': 'Timer',
+  '{minutes} min': '{minutes} min',
+  '+1 min': '+1 min',
+  'Stop timer': 'Timer stoppen',
+  'Time is up': 'De tijd is om',
   'Lost the connection to the panel service. Reconnecting…': 'Verbinding met het paneel verbroken. Opnieuw verbinden…',
   'That did not work: {error}': 'Dat lukte niet: {error}',
   'No connection to the panel service': 'Geen verbinding met het paneel',

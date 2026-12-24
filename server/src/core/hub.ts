@@ -1,6 +1,6 @@
 // The one place commands go through. UI buttons use it now; the assistant will use it later.
 import type { Command, CommandResult } from '../../../shared/commands.ts';
-import type { HubState, Room, Speaker, LightGroup, TileSize } from '../../../shared/model.ts';
+import type { HubState, Room, Speaker, LightGroup, TileSize, Timer } from '../../../shared/model.ts';
 import type { AudioAdapter, LightsAdapter } from '../adapters/types.ts';
 import { RainRadar } from '../adapters/weather/radar.ts';
 import { CalendarService } from '../adapters/calendar/service.ts';
@@ -51,6 +51,8 @@ export function parseCommand(input: unknown): Command {
         masterId: text(c.masterId),
         memberIds: Array.isArray(c.memberIds) ? c.memberIds.map(text) : fail(),
       };
+    case 'timer.set':
+      return { type: c.type, seconds: num(c.seconds) ?? fail() };
     case 'all.off':
       return { type: c.type };
     default:
@@ -80,6 +82,8 @@ export class Hub {
   calendar: CalendarService;
   secrets: SecretStore;
   radar = new RainRadar();
+  /** Kept in memory: a kitchen timer does not have to outlive the service. */
+  #timer?: Timer;
   timeoutMs: number;
   #rev = 0;
   #listeners = new Set<(state: HubState) => void>();
@@ -149,11 +153,15 @@ export class Hub {
     if (calendar) rooms.push({ id: 'calendar', name: 'Calendar', calendar: true, speakerIds: [] });
     const weather = this.weather.snapshot();
     if (weather?.days.some((day) => day.sunrise)) rooms.push({ id: 'sun', name: 'Sun', sun: true, speakerIds: [] });
+    rooms.push({ id: 'timer', name: 'Timer', timer: true, speakerIds: [] });
+    // A dashboard that was arranged before the timer existed is full: it waits under "Add tile".
+    const unplaced = (id: string) => id === 'timer' && roomOrder.length > 0 && !roomOrder.includes(id);
+    const hidden = (id: string) => hiddenRooms.includes(id) || unplaced(id);
     const position = (id: string) => (roomOrder.indexOf(id) + 1 || Infinity);
     rooms.sort((a, b) => position(a.id) - position(b.id) || 0); // Infinity - Infinity is NaN
     // Until the dashboard is edited, a few tiles share the screen as half-width ones.
     const nested = (r: (typeof rooms)[number]) => !!r.parentId && !r.speakerIds.length && !hiddenRooms.includes(r.parentId);
-    const big = rooms.filter((r) => !hiddenRooms.includes(r.id) && !smallRooms.includes(r.id) && !nested(r));
+    const big = rooms.filter((r) => !hidden(r.id) && !smallRooms.includes(r.id) && !nested(r));
     const fallback = { w: big.length <= 4 ? 2 : 1, h: 3 };
     const sizeOf = (id: string): TileSize => {
       const saved = tileSizes?.[id];
@@ -164,7 +172,7 @@ export class Hub {
       rev: this.#rev,
       rooms: rooms.map((r) => ({
         ...r,
-        hidden: hiddenRooms.includes(r.id),
+        hidden: hidden(r.id),
         size: sizeOf(r.id),
       })),
       lights: byId(groups),
@@ -174,6 +182,7 @@ export class Hub {
       weather,
       waste: this.waste.snapshot(),
       calendar,
+      timer: this.#timer,
     };
   }
 
@@ -213,6 +222,11 @@ export class Hub {
       case 'speaker.group': {
         const members = [...new Set(c.memberIds)].filter((id) => id !== c.masterId);
         return this.audio.setGroup(c.masterId, members);
+      }
+      case 'timer.set': {
+        const seconds = clamp(c.seconds, 0, 24 * 3600);
+        this.#timer = seconds ? { endsAt: Date.now() + seconds * 1000 } : undefined;
+        return this.changed();
       }
       case 'all.off': {
         // Offline devices are skipped; one failure must not stop the rest.

@@ -23,6 +23,8 @@ while ($true) {
     if ($healthy -and -not $kiosk) {
         Start-Process $edge -ArgumentList @(
             '--kiosk', $url, '--edge-kiosk-type=fullscreen', '--no-first-run',
+            # The timer's alarm must sound even before the first touch.
+            '--autoplay-policy=no-user-gesture-required',
             "--user-data-dir=`"$(Join-Path $data 'edge')`""
         )
     }

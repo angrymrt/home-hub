@@ -8,6 +8,8 @@ export type Command =
   | { type: 'speaker.set'; speakerId: string; power?: boolean; volume?: number; mute?: boolean; input?: string; station?: number }
   | { type: 'speaker.playback'; speakerId: string; action: PlaybackAction }
   | { type: 'speaker.group'; masterId: string; memberIds: string[] }
+  /** Starts the kitchen timer, or with 0 seconds stops it and its alarm. */
+  | { type: 'timer.set'; seconds: number }
   | { type: 'all.off' };
 
 export type CommandResult = { ok: true; state: HubState } | { ok: false; error: string; state: HubState };
@@ -26,6 +28,7 @@ export function commandKey(c: Command): string {
       return `${c.type}:${c.speakerId}:${c.action === 'play' || c.action === 'pause' ? 'state' : c.action}`;
     case 'speaker.group':
       return `${c.type}:${c.masterId}`;
+    case 'timer.set':
     case 'all.off':
       return c.type;
   }
@@ -45,6 +48,8 @@ export function applyCommand(state: HubState, c: Command): HubState {
   });
 
   switch (c.type) {
+    case 'timer.set':
+      return { ...state, timer: c.seconds > 0 ? { endsAt: Date.now() + c.seconds * 1000 } : undefined };
     case 'lights.set': {
       const patch: Partial<LightGroup> = { activeSceneId: undefined };
       if (c.brightness !== undefined) Object.assign(patch, { brightness: c.brightness, on: true });

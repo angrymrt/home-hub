@@ -16,6 +16,8 @@ export function targetsOf(c: Command): string[] {
       return [c.speakerId];
     case 'speaker.group':
       return [c.masterId, ...c.memberIds];
+    case 'timer.set':
+      return ['timer'];
     case 'all.off':
       return [];
   }
@@ -163,6 +165,14 @@ export function pullProgress(start: { x: number; y: number }, at: { x: number; y
   const down = at.y - start.y;
   // It has to begin at the very top and go mostly downwards, so swipes elsewhere do nothing.
   return start.y > 80 || down <= Math.abs(at.x - start.x) ? 0 : down / 160;
+}
+
+/** Time left as "4:05" or "1:02:00", rounded up so it only shows 0:00 when it is over. */
+export function countdown(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const [h, m, s] = [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60];
+  const two = (n: number) => String(n).padStart(2, '0');
+  return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
 }
 
 /** "YYYY-MM-DD" as midnight here, not in UTC. */

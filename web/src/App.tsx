@@ -4,12 +4,13 @@ import { Forecast } from './screens/Forecast.tsx';
 import { Home } from './screens/Home.tsx';
 import { Idle } from './screens/Idle.tsx';
 import { PullToRefresh } from './screens/PullToRefresh.tsx';
+import { Alarm, useAlarmSound } from './screens/Timer.tsx';
 import { RoomScreen } from './screens/RoomScreen.tsx';
 import { WasteScreen } from './screens/Waste.tsx';
 import { SunScreen } from './screens/SunScreen.tsx';
 import { Setup } from './screens/Setup.tsx';
 import { setLanguage, t } from './i18n.ts';
-import { isNight } from './logic.ts';
+import { countdown, isNight } from './logic.ts';
 import { post, useHub } from './useHub.ts';
 
 const IDLE_AFTER_MS = 120_000;
@@ -42,7 +43,10 @@ export function App() {
   }, [idle]);
 
   // Also runs on load and on reconnecting, which undoes a dimming that was left behind.
-  const night = idle && isNight(now);
+  const timer = hub.state?.timer;
+  const ringing = !!timer && now.getTime() >= timer.endsAt;
+  useAlarmSound(ringing);
+  const night = idle && isNight(now) && !ringing;
   useEffect(() => {
     if (hub.connected) post('/api/screen', { dimmed: night }).catch(() => {});
   }, [night, hub.connected]);
@@ -83,7 +87,8 @@ export function App() {
           {t('That did not work: {error}', { error: t(hub.error) })}
         </div>
       )}
-      {idle && <Idle night={night} now={now} weather={state.weather} waste={state.waste} onWake={() => setLastTouch(Date.now())} />}
+      {idle && <Idle night={night} now={now} weather={state.weather} waste={state.waste} onWake={() => setLastTouch(Date.now())} left={timer && !ringing ? countdown(timer.endsAt - now.getTime()) : undefined} />}
+      {ringing && <Alarm onStop={() => hub.send({ type: 'timer.set', seconds: 0 })} />}
     </>
   );
 }

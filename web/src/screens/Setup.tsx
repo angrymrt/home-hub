@@ -232,7 +232,7 @@ export function Setup({ hub, state, onBack }: { hub: Hub; state: HubState; onBac
                 }
               >
                 <option value="own">{t('Own tile')}</option>
-                {state.rooms.filter((r) => !r.calendar && !r.sun && !r.id.startsWith('room-')).map((room) => (
+                {state.rooms.filter((r) => !r.calendar && !r.sun && !r.timer && !r.id.startsWith('room-')).map((room) => (
                   <option key={room.id} value={room.id}>{room.name}</option>
                 ))}
               </select>

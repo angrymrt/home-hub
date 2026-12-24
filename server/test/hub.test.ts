@@ -52,6 +52,27 @@ describe('command service', () => {
     assert.equal(result.state.speakers['spk-living']!.power, true);
   });
 
+  it('runs a kitchen timer, and leaves it alone on "All off"', async () => {
+    const { hub } = makeHub();
+    const before = Date.now();
+    await hub.execute(parseCommand({ type: 'timer.set', seconds: 300 }));
+    await hub.execute({ type: 'all.off' });
+    assert.ok(hub.state().timer!.endsAt >= before + 300_000);
+    await hub.execute({ type: 'timer.set', seconds: 0 });
+    assert.equal(hub.state().timer, undefined);
+    assert.throws(() => parseCommand({ type: 'timer.set' }));
+  });
+
+  it('does not squeeze a new timer tile onto an arranged dashboard', () => {
+    const { hub } = makeHub();
+    const tile = () => hub.state().rooms.find((r) => r.timer)!;
+    assert.equal(tile().hidden, false);
+    hub.config.update({ roomOrder: ['living'] });
+    assert.equal(tile().hidden, true);
+    hub.config.update({ roomOrder: ['living', 'timer'] });
+    assert.equal(tile().hidden, false);
+  });
+
   it('rejects malformed commands', () => {
     for (const bad of [null, {}, { type: 'rm' }, { type: 'lights.set' }, { type: 'speaker.set', speakerId: 'a', volume: 'loud' }]) {
       assert.throws(() => parseCommand(bad));

@@ -10,7 +10,7 @@ export interface Layout {
   hidden: string[];
 }
 
-export const tileName = (room: Room) => (room.calendar ? t('Calendar') : room.sun ? t('Sun') : room.name);
+export const tileName = (room: Room) => (room.calendar ? t('Calendar') : room.sun ? t('Sun') : room.timer ? t('Timer') : room.name);
 
 export const layoutOf = (rooms: Room[]): Layout => ({
   order: rooms.map((r) => r.id),

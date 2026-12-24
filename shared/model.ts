@@ -125,6 +125,8 @@ export interface Room {
   calendar?: boolean;
   /** Sunrise and sunset, placed like a room too. */
   sun?: boolean;
+  /** The kitchen timer, placed like a room too. */
+  timer?: boolean;
   parentId?: string;
   speakerIds: string[];
   /** Left off the dashboard by choice. "All off" still includes it. */
@@ -197,6 +199,13 @@ export interface HubState {
   weather?: Weather;
   waste?: Waste;
   calendar?: Calendar;
+  /** Set while the kitchen timer runs, and until someone stops its alarm. */
+  timer?: Timer;
+}
+
+export interface Timer {
+  /** Moment the alarm goes off, ms since 1970. */
+  endsAt: number;
 }
 
 export interface FoundDevice {

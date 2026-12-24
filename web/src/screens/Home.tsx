@@ -9,6 +9,7 @@ import { CalendarTile } from './Agenda.tsx';
 import { CogIcon, PencilIcon, PowerIcon } from './icons.tsx';
 import { AddTiles, arranged, layoutOf, TileGrid, type Layout } from './EditTiles.tsx';
 import { SunNotice, SunTile } from './SunCycle.tsx';
+import { TimerTile } from './Timer.tsx';
 import { PlayButton, SongProgress } from './Transport.tsx';
 import { Switch } from './Switch.tsx';
 import { VolumeBar } from './VolumeBar.tsx';
@@ -66,6 +67,7 @@ export function Home({ hub, state, now, idle, open }: HomeProps) {
   const tileFor = (room: Room, zones: Room[]) => {
     const small = room.size.h === 1;
     const openRoom = () => open({ name: 'room', roomId: room.id });
+    if (room.timer) return <TimerTile hub={hub} state={state} now={now} small={small} />;
     if (room.sun) return <SunTile days={state.weather?.days ?? []} now={now} small={small} onOpen={() => open({ name: 'sun' })} />;
     if (room.calendar) {
       return (
