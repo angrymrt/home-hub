@@ -463,7 +463,7 @@ main.setup { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20
 
 /* What is playing, on the clock screen. */
 .idle-song { display: flex; align-items: center; gap: 20px; max-width: 80%; margin-top: 32px; text-align: left; }
-.idle-song img { width: 96px; height: 96px; border-radius: 12px; object-fit: cover; opacity: 0.8; }
+.idle-song img { width: 96px; height: 96px; border-radius: 12px; object-fit: cover; opacity: 0.55; }
 .idle-song > span { min-width: 0; display: flex; flex-direction: column; font-size: 1.5rem; }
-.idle-song b { color: #c3cbd6; font-size: 2rem; font-weight: 600; }
+.idle-song b { font-size: 2rem; font-weight: 600; }
 .idle-song b, .idle-song span span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
