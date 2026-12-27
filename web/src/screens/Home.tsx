@@ -155,6 +155,7 @@ function Tile({ hub, state, room, zones, open }: { hub: Hub; state: HubState; ro
   const failed = [room.lightGroupId, ...room.speakerIds, ...zones.map((z) => z.lightGroupId)].some((id) => id && hub.failed.has(id));
   const lit = light?.online && light.on;
   const playing = speakers.some((s) => s.online && s.power);
+  const scenes = light?.scenes ?? [];
 
   // A speaker's own tile is one surface, not a card inside a card.
   const speakerOnly = !light && zones.length === 0 && speakers.length === 1;
@@ -186,11 +187,26 @@ function Tile({ hub, state, room, zones, open }: { hub: Hub; state: HubState; ro
       </div>
       <div className="tile-body">
         {light && <Dimmer hub={hub} light={light} />}
-        {(speakers.length > 0 || zones.length > 0) && (
+        {(speakers.length > 0 || zones.length > 0 || scenes.length > 0) && (
           <div className="tile-side">
             {speakers.map((speaker) => (
               <MusicButton key={speaker.id} hub={hub} state={state} speaker={speaker} named={speakers.length > 1} switched={!speakerOnly} />
             ))}
+            {light && scenes.length > 0 && (
+              <div className="zones scenes">
+                {scenes.map((scene) => (
+                  <button
+                    key={scene.id}
+                    className={lit && light.activeSceneId === scene.id ? 'on' : ''}
+                    disabled={!light.online}
+                    aria-pressed={Boolean(lit && light.activeSceneId === scene.id)}
+                    onClick={() => hub.send({ type: 'scene.activate', lightGroupId: light.id, sceneId: scene.id })}
+                  >
+                    {scene.name}
+                  </button>
+                ))}
+              </div>
+            )}
             {zones.length > 0 && (
               <div className="zones">
                 {zones.map((zone) => {
