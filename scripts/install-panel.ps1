@@ -1,5 +1,6 @@
 #Requires -RunAsAdministrator
 # Copies the built app to C:\HomeHub and starts it whenever the panel account signs in.
+# Creates that account, a standard one without a password, if it does not exist yet.
 # Run again after every update. Use -Uninstall to remove the task.
 param(
     [string]$PanelUser = 'panel',
@@ -17,7 +18,12 @@ if ($Uninstall) {
 }
 
 if (-not (Get-LocalUser -Name $PanelUser -ErrorAction SilentlyContinue)) {
-    throw "Create the local account '$PanelUser' first (see README)."
+    # Windows refuses network sign-in without a password by default, so this works at the device only.
+    New-LocalUser -Name $PanelUser -NoPassword -Description $task | Out-Null
+    Set-LocalUser -Name $PanelUser -PasswordNeverExpires $true
+    # S-1-5-32-545 = Users, which also puts the account on the sign-in screen.
+    Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $PanelUser
+    Write-Host "Created the standard account '$PanelUser' without a password."
 }
 $source = Split-Path $PSScriptRoot -Parent
 $app = Join-Path $Target 'app'
@@ -38,6 +44,10 @@ Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" |
     Where-Object { $_.ExecutablePath -and $_.CommandLine -like '*server\src\main.ts*' } |
     Where-Object { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User -eq $PanelUser } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+
+if (Get-NetTCPConnection -LocalPort 8787 -State Listen -ErrorAction SilentlyContinue) {
+    Write-Warning 'Something else is using port 8787, probably a server started with npm start. Stop it, or the panel cannot start.'
+}
 
 New-Item -ItemType Directory -Force $app, $data | Out-Null
 if (Test-Path $app) { Remove-Item (Join-Path $app '*') -Recurse -Force }
@@ -79,4 +89,11 @@ New-NetFirewallRule -DisplayName $task -Direction Inbound -Program $node -Protoc
 powercfg /change standby-timeout-ac 0
 powercfg /change monitor-timeout-ac 0
 
-Write-Host "Installed in $Target. Restart the PC, or sign in as '$PanelUser', to start the panel."
+# Only starts while the panel account is signed in; otherwise its sign-in does.
+Start-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 2
+if ((Get-ScheduledTask -TaskName $task).State -eq 'Running') {
+    Write-Host "Installed in $Target and started. Pull down on the panel to refresh it."
+} else {
+    Write-Host "Installed in $Target. Sign in as '$PanelUser' to start the panel."
+}

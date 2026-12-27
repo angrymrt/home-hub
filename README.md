@@ -2,7 +2,7 @@
 
 A touch panel for lights and audio, for a Surface Pro that is always on.
 
-**Status:** in use. Philips Hue and Yamaha MusicCast work with real devices; the install and auto-start scripts have not been run yet.
+**Status:** in use. Philips Hue and Yamaha MusicCast work with real devices; the panel runs from its own account through the install script; starting after a reboot is not yet tested.
 
 ## Try it
 
@@ -80,7 +80,7 @@ In setup, under **Waste collection**, enter your postcode and house number. The 
 
 ## Set up the panel (start on boot, full-screen Edge)
 
-1. Create a local standard account named `panel`: Settings > Accounts > Other users > Add account > *I don't have this person's sign-in information* > *Add a user without a Microsoft account*. Sign in to it once, then sign out.
+1. The installer creates a standard local account named `panel` without a password, if there is none. Anyone at the device can sign in to it; to set a password, create the account yourself first.
 2. In your own account, open PowerShell **as administrator** in this folder and run:
 
    ```powershell
@@ -92,7 +92,7 @@ In setup, under **Waste collection**, enter your postcode and house number. The 
 
 The installer also stops the PC from sleeping and the screen from switching off while on mains power. Those are settings for the whole machine.
 
-To update, pull or edit the code and run step 2 again. To remove the auto-start, add `-Uninstall`.
+To update, pull or edit the code and run step 2 again; it restarts the panel if `panel` is signed in. To remove the auto-start, add `-Uninstall`.
 
 To leave the full-screen panel: press Ctrl+Alt+Del and sign out, or use a keyboard shortcut such as Alt+F4 (it reopens after a few seconds). This is not a locked-down kiosk: Windows 11 Home has no Assigned Access.
 

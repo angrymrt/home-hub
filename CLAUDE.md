@@ -48,4 +48,4 @@ A change in `web/` needs `npm run build` and a page refresh; a change in `server
 
 Added on request beyond the plan: weather and forecast with rain radar, waste collection, calendars, sun and moon, Dutch, the tile editor, a night mode (00:00-07:00 the idle screen is black and the backlight at its lowest, via `adapters/screen/`), a kitchen timer tile with an alarm (kept in memory by the hub).
 
-Not yet tested: `scripts/install-panel.ps1` and start-on-boot (the panel still runs from the owner's own account).
+The panel runs from its own `panel` account, installed with `scripts/install-panel.ps1`. Not yet tested: start after a reboot, night dimming from that account.
